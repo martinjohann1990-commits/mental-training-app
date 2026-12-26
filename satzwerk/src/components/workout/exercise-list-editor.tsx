@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import type { HistoryData } from '@/db/repo/history';
 import type { PreviousSet } from '@/db/repo/workouts';
 import * as ops from '@/domain/draft-ops';
+import { PROFILE_BY_EXERCISE } from '@/domain/form/profiles';
 import type { LiveRecord } from '@/domain/live-records';
 import { currentOneRepMax, FREE_WEIGHT, lastWorkSets, type Suggestion, suggestSet, warmupPlan, type WeightRule } from '@/domain/strength';
 import { type DraftExercise, type DraftSet, type IntervalConfig, toggleSupersetWithNext } from '@/domain/workout';
@@ -221,6 +222,7 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
         initialView={menuFor?.view}
         canReorder={exercises.length > 1}
         showOneRepMax={mode !== 'log' && !!menuEx && !!coach.get(menuEx.key)?.loadable}
+        canFilm={mode === 'workout' && !!menuEx && PROFILE_BY_EXERCISE.has(menuEx.exerciseId)}
         canWarmup={!!menuEx && !!coach.get(menuEx.key)?.warmup.length}
         hasNext={menuIndex >= 0 && menuIndex < exercises.length - 1}
         linkedWithNext={
@@ -267,6 +269,10 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
             case 'plates':
               setMenuFor(null);
               setPlatesFor(k);
+              break;
+            case 'film':
+              setMenuFor(null);
+              router.push({ pathname: '/form/check', params: { exerciseId: menuEx.exerciseId } });
               break;
             case 'details':
               setMenuFor(null);

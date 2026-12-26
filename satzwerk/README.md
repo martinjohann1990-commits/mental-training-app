@@ -73,10 +73,17 @@ Workout-Tracker für Android (Expo / React Native). Spezifikation: [`../SPEC.md`
 - **Verlauf:** Suche nach Workout, Übung, Notiz und Monat (`src/domain/workout-search.ts`), Dauer in Minuten.
 - **Automatisches Backup:** täglich oder wöchentlich in einen selbst gewählten Ordner auf dem Handy, die letzten 5 bleiben (`src/lib/auto-backup.ts`). Fotos über 40 MB werden dabei ausgelassen, dann erinnert die App weiter an ein manuelles Backup.
 
+### Technik-Check und Mentaltraining (1.3.0)
+
+- **Technik-Check per Video:** filmen oder Video wählen → Körperpunkte je Bild (MediaPipe, lokales Modul `modules/pose`) → Winkel, Wiederholungen und Regeln je Übungsart (`src/domain/form`) → Hinweise mit Standbild und Strichfigur. Läuft komplett auf dem Handy; gespeichert werden Ergebnis und Standbilder, nicht das Video. Unterstützt sind 11 Bewegungsarten (`PROFILE_BY_EXERCISE`), eigene Übungen ordnet man selbst zu. Rundrücken ist mit diesen Punkten nicht erkennbar und wird nicht bewertet.
+- Grenzwerte in `src/domain/form/profiles.ts` sind an berechneten Bewegungen geprüft (`src/domain/form/__tests__/person.ts`), nicht an echten Videos.
+- **Mentaltraining (WOOP):** Wunsch, Ergebnis, Hindernis, Wenn-dann-Plan in vier Schritten; geführte Vorstellung (gut 2 Minuten), Tagesfrage, Erinnerung, Karte auf der Startseite (`src/domain/woop.ts`, `src/app/mental`).
+
 ## APK / Updates
 - APK-Builds über EAS (`eas.json`, Profil `preview`), Projekt: https://expo.dev/accounts/martinjo90/projects/satzwerk
 - Updates ohne Neuinstallation über EAS Update (Kanal `preview`), solange keine neuen nativen Module dazukommen
 - Ab 1.2.0: Berechtigung für genaue Alarme – das Pausenende wird als Wecker-Alarm geplant und kommt auch bei gesperrtem Handy pünktlich
+- Ab 1.3.0: natives Modul für die Posenerkennung (neue APK nötig)
 - `version` in `app.json` = Runtime-Version: bei neuen nativen Modulen erhöhen und neue APK bauen
 
 ## Auf dem Android-Handy testen (Expo Go)

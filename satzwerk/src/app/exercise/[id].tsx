@@ -8,8 +8,10 @@ import { ExerciseProgress } from '@/components/exercise-progress';
 import { equipmentIcon } from '@/components/icons';
 import { AppText, Button, Card, Chip, ChipRow, EmptyState, ListRow, SectionHeader, Segmented } from '@/components/ui';
 import { allExercisesQuery, archiveExercise } from '@/db/repo/exercises';
+import { allFormChecksQuery } from '@/db/repo/form-checks';
 import { LOGGING_TYPES, MUSCLES } from '@/domain/catalog';
 import { canPerform } from '@/domain/equipment';
+import { PROFILE_BY_EXERCISE } from '@/domain/form/profiles';
 import { useActiveEquipment } from '@/hooks/use-equipment';
 import { useEquipmentCatalog } from '@/hooks/use-equipment-catalog';
 import { useHistory } from '@/hooks/use-history';
@@ -36,6 +38,8 @@ export default function ExerciseDetailScreen() {
   const c = useColors();
   const ex = all.find((e) => e.id === id);
   const history = useHistory();
+  const { data: checks } = useLiveQuery(allFormChecksQuery());
+  const lastCheck = checks.find((f) => f.exerciseId === id);
   const [tab, setTab] = useState<'progress' | 'info' | null>(null);
   // Ohne Trainingsdaten ist die Anleitung hilfreicher als ein leerer Verlauf.
   const view = tab ?? (history?.sets.some((s) => s.exerciseId === id) ? 'progress' : 'info');
@@ -70,6 +74,16 @@ export default function ExerciseDetailScreen() {
 
       {history && view === 'info' && (
         <>
+      {(ex.isCustom || PROFILE_BY_EXERCISE.has(ex.id)) && (
+        <Card style={{ paddingVertical: spacing.xs }}>
+          <ListRow
+            icon="video-outline"
+            title="Technik per Video prüfen"
+            subtitle={lastCheck ? `Zuletzt am ${lastCheck.createdAt.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}` : 'Film dich und bekomm Hinweise'}
+            onPress={() => router.push({ pathname: '/form/check', params: { exerciseId: ex.id } })}
+          />
+        </Card>
+      )}
       <Card>
         <AppText variant="label" muted>
           Hauptmuskel

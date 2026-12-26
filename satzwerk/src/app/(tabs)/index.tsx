@@ -8,6 +8,7 @@ import { MuscleGoalsCard } from '@/components/muscle-goals';
 import { RoutineOrderSheet } from '@/components/routine-order-sheet';
 import { Sheet, SheetItem } from '@/components/sheet';
 import { AppText, Button, Card, Chip, ChipRow, Divider, EmptyState, Icon, ListRow, SectionHeader, TextField } from '@/components/ui';
+import { WoopCard } from '@/components/woop-card';
 import {
   allFoldersQuery,
   allRoutinesQuery,
@@ -31,6 +32,7 @@ import { useGoals } from '@/hooks/use-goals';
 import { useHabits } from '@/hooks/use-habits';
 import { useMuscleWeek } from '@/hooks/use-muscle-week';
 import { useToday } from '@/hooks/use-today';
+import { useWoops } from '@/hooks/use-woops';
 import { confirmAction } from '@/lib/confirm';
 import { startRoutine, startWorkoutFrom } from '@/lib/start-workout';
 import { useActiveWorkout } from '@/stores/active-workout';
@@ -71,6 +73,8 @@ export default function TrainingScreen() {
   const [ordering, setOrdering] = useState(false);
   const { habits, today } = useHabits();
   const backup = useBackupReminder();
+  const { woops } = useWoops();
+  const plans = woops.filter((w) => !w.doneAt).slice(0, 2);
   const { goals } = useGoals();
   const { fields } = useBodyData();
   const openGoals = goals.filter((g) => !g.evaluation.reached).slice(0, 3);
@@ -191,6 +195,15 @@ export default function TrainingScreen() {
               </View>
             ))}
           </Card>
+        </>
+      )}
+
+      {plans.length > 0 && (
+        <>
+          <SectionHeader action={<Button title="Alle" variant="ghost" small onPress={() => router.push('/mental')} />}>Mentaltraining</SectionHeader>
+          {plans.map((w) => (
+            <WoopCard key={w.id} w={w} />
+          ))}
         </>
       )}
 

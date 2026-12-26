@@ -34,6 +34,8 @@ describe('Backup-Format', () => {
 
   it('sammelt nur Dateinamen als Medien', () => {
     expect(mediaRefs(tables).sort()).toEqual(['ex_1.mp4', 'pp_abc.jpg']);
+    const form_checks = [{ id: 'f1', images: JSON.stringify([{ file: 'fc_1.jpg' }, null]) }, { id: 'f2', images: 'kaputt' }, { id: 'f3', images: '[]' }];
+    expect(mediaRefs({ form_checks })).toEqual(['fc_1.jpg']);
   });
 
   it('entfernt gerätespezifische Werte und unsichere Spalten', () => {

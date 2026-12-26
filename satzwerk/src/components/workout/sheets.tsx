@@ -170,6 +170,7 @@ export function ExerciseMenuSheet({
   showPlates,
   showOneRepMax,
   canWarmup,
+  canFilm,
   initialView = 'main',
   onAction,
 }: {
@@ -183,6 +184,7 @@ export function ExerciseMenuSheet({
   showPlates: boolean;
   showOneRepMax: boolean;
   canWarmup: boolean;
+  canFilm: boolean;
   /** Direkt eine Unteransicht öffnen (z. B. Pausenzeit über die Karte). */
   initialView?: 'main' | 'rest' | 'interval';
   onAction: (
@@ -190,7 +192,7 @@ export function ExerciseMenuSheet({
       | { type: 'note'; note: string }
       | { type: 'rest'; seconds: number }
       | { type: 'interval'; config: IntervalConfig | null }
-      | { type: 'superset' | 'replace' | 'reorder' | 'onerm' | 'warmup' | 'remove' | 'plates' | 'details' },
+      | { type: 'superset' | 'replace' | 'reorder' | 'onerm' | 'warmup' | 'remove' | 'plates' | 'details' | 'film' },
   ) => void;
 }) {
   const c = useColors();
@@ -245,6 +247,7 @@ export function ExerciseMenuSheet({
             }}
           />
           {showPlates && <SheetItem icon="calculator-variant-outline" label="Scheibenrechner" onPress={() => onAction({ type: 'plates' })} />}
+          {canFilm && <SheetItem icon="video-outline" label="Technik filmen" hint="Hinweise zur Ausführung" onPress={() => onAction({ type: 'film' })} />}
           <SheetItem icon="information-outline" label="Details & Verlauf" onPress={() => onAction({ type: 'details' })} />
           <SheetItem icon="trash-can-outline" label="Übung entfernen" danger onPress={() => onAction({ type: 'remove' })} />
         </>

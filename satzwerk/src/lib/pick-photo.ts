@@ -29,3 +29,22 @@ export async function pickMedia(source: PickSource, opts: { multiple?: boolean; 
     return [];
   }
 }
+
+/** Nimmt ein Video auf oder wählt eins aus der Galerie. null bei Abbruch. */
+export async function pickVideo(source: PickSource, maxSeconds: number): Promise<string | null> {
+  try {
+    if (source === 'camera') {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        notify('Kein Kamerazugriff', 'Erlaube Satzwerk den Kamerazugriff in den Android-Einstellungen.');
+        return null;
+      }
+    }
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['videos'], videoMaxDuration: maxSeconds };
+    const r = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    return r.canceled ? null : (r.assets[0]?.uri ?? null);
+  } catch (e) {
+    notify('Fehler', e instanceof Error ? e.message : 'Das Video konnte nicht geöffnet werden.');
+    return null;
+  }
+}

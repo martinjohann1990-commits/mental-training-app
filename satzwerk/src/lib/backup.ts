@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { getSqlite } from '@/db/client';
 import { allHabitsQuery, type HabitInput, updateHabit } from '@/db/repo/habits';
 import { deleteSetting, readSetting, writeSetting } from '@/db/repo/settings';
+import { rescheduleWoopReminders } from '@/db/repo/woops';
 import {
   BACKUP_TABLES,
   type BackupCheck,
@@ -166,6 +167,7 @@ export async function restoreBackup(data: BackupData, files: Record<string, Uint
     };
     await updateHabit(h.id, input);
   }
+  await rescheduleWoopReminders();
   await writeSetting('lastBackupAt', Date.now());
 }
 

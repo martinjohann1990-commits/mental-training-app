@@ -33,6 +33,23 @@ export function photoUri(stored: string): string {
   return new File(photoDir(), stored).uri;
 }
 
+/** Neuer Dateiname im privaten Speicher samt Ziel-URI (für Bilder, die das native Modul selbst schreibt). */
+export function newPhotoTarget(prefix: string): { name: string; uri: string } {
+  const name = `${newId(prefix)}.jpg`;
+  return { name, uri: Platform.OS === 'web' ? name : new File(photoDir(), name).uri };
+}
+
+/** Löscht eine zwischengespeicherte Aufnahme. Dateien außerhalb des App-Caches bleiben unberührt. */
+export function deleteCachedFile(uri: string): void {
+  if (Platform.OS === 'web' || !uri.startsWith(Paths.cache.uri)) return;
+  try {
+    const f = new File(uri);
+    if (f.exists) f.delete();
+  } catch {
+    // räumt Android später selbst auf
+  }
+}
+
 export function deletePhotoFile(stored: string): void {
   if (Platform.OS === 'web' || stored.includes(':')) return;
   try {

@@ -17,12 +17,16 @@ export default function ProfileScreen() {
           subtitle={active ? `Aktiv: ${active.name}` : undefined}
           onPress={() => router.push('/settings/equipment')}
         />
+        <Divider />
+        <ListRow icon="human-male-board" title="Technik-Check" subtitle="Film dich und bekomm Hinweise zur Ausführung" onPress={() => router.push('/form')} />
       </Card>
       <SectionHeader>Ziele & Gewohnheiten</SectionHeader>
       <Card style={{ paddingVertical: spacing.xs }}>
         <ListRow icon="flag-checkered" title="Ziele" subtitle="Kraft, Körpergewicht, Maße, Serien" onPress={() => router.push('/goals')} />
         <Divider />
         <ListRow icon="checkbox-marked-circle-outline" title="Gewohnheiten" subtitle="Streaks, Heatmap, Erinnerungen" onPress={() => router.push('/habits')} />
+        <Divider />
+        <ListRow icon="head-heart-outline" title="Mentaltraining" subtitle="Wunsch, Hindernis und Wenn-dann-Plan (WOOP)" onPress={() => router.push('/mental')} />
         <Divider />
         <ListRow icon="creation" title="KI-Trainingsplan" subtitle="Plan erstellen oder überarbeiten lassen" onPress={() => router.push('/ai')} />
       </Card>

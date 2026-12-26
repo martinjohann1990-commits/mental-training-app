@@ -77,6 +77,7 @@ export default function GoalDetailScreen() {
           Zählt das schwerste Gewicht, das du mit mindestens {g.targetReps} Wdh. geschafft hast (Aufwärmsätze ausgenommen).
         </AppText>
       )}
+      {!e.reached && <Button title="Mentaltraining dazu" icon="head-heart-outline" variant="secondary" onPress={() => router.push({ pathname: '/mental/edit', params: { wish: g.title } })} />}
       <Button title="Bearbeiten" icon="pencil-outline" variant="secondary" onPress={() => router.push({ pathname: '/goals/edit', params: { id: g.id } })} />
     </ScrollView>
   );

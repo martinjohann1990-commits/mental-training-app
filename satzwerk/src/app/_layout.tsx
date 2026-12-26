@@ -143,6 +143,13 @@ export default function RootLayout() {
           <Stack.Screen name="goals/index" options={{ title: 'Ziele' }} />
           <Stack.Screen name="goals/edit" options={{ title: 'Ziel', presentation: 'modal' }} />
           <Stack.Screen name="goals/[id]" options={{ title: 'Ziel' }} />
+          <Stack.Screen name="form/index" options={{ title: 'Technik-Check' }} />
+          <Stack.Screen name="form/check" options={{ title: 'Technik-Check' }} />
+          <Stack.Screen name="form/[id]" options={{ title: 'Technik-Check' }} />
+          <Stack.Screen name="mental/index" options={{ title: 'Mentaltraining' }} />
+          <Stack.Screen name="mental/edit" options={{ title: 'WOOP', presentation: 'modal' }} />
+          <Stack.Screen name="mental/[id]" options={{ title: 'Mentaltraining' }} />
+          <Stack.Screen name="mental/practice" options={{ title: 'Vorstellen' }} />
           <Stack.Screen name="ai/index" options={{ title: 'KI-Trainingsplan' }} />
           <Stack.Screen name="ai/prompt" options={{ title: 'KI-Plan' }} />
           <Stack.Screen name="ai/import" options={{ title: 'KI-Plan importieren' }} />

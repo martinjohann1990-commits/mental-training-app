@@ -3,8 +3,11 @@ import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-or
 
 import type { EquipmentRef, LoggingType, Muscle } from '@/domain/catalog';
 import type { EquipmentConfig } from '@/domain/equipment';
+import type { FormResult } from '@/domain/form/analyze';
+import type { FormImage } from '@/domain/form/report';
 import type { GoalType } from '@/domain/goals';
 import type { HabitFrequency, HabitKind } from '@/domain/habits';
+import type { WoopOutcome } from '@/domain/woop';
 import type { IntervalConfig, SetType, SetValues } from '@/domain/workout';
 
 const timestamps = {
@@ -230,6 +233,57 @@ export const goals = sqliteTable('goals', {
   ...timestamps,
 });
 
+/** Technik-Check: Ergebnis einer Videoauswertung. Das Video selbst wird nicht gespeichert. */
+export const formChecks = sqliteTable(
+  'form_checks',
+  {
+    id: text('id').primaryKey(),
+    exerciseId: text('exercise_id')
+      .notNull()
+      .references(() => exercises.id),
+    result: text('result', { mode: 'json' }).$type<FormResult>().notNull(),
+    images: text('images', { mode: 'json' }).$type<FormImage[]>().notNull(),
+    ...timestamps,
+  },
+  (t) => [index('form_checks_exercise_idx').on(t.exerciseId)],
+);
+
+/** Mentaltraining nach WOOP: Wunsch, Ergebnis, Hindernis, Wenn-dann-Plan. */
+export const woops = sqliteTable('woops', {
+  id: text('id').primaryKey(),
+  wish: text('wish').notNull(),
+  outcome: text('outcome').notNull(),
+  obstacle: text('obstacle').notNull(),
+  whenText: text('when_text').notNull(),
+  thenText: text('then_text').notNull(),
+  /** 'HH:MM' oder null. */
+  reminderTime: text('reminder_time'),
+  reminderNotificationId: text('reminder_notification_id'),
+  /** Abgeschlossen am (Wunsch erfüllt oder losgelassen). */
+  doneAt: integer('done_at', { mode: 'timestamp_ms' }),
+  ...timestamps,
+});
+
+export const woopLogs = sqliteTable(
+  'woop_logs',
+  {
+    id: text('id').primaryKey(),
+    woopId: text('woop_id')
+      .notNull()
+      .references(() => woops.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    /** Vorgestellt (geführte Übung gemacht). */
+    practiced: integer('practiced', { mode: 'boolean' }).notNull().default(false),
+    /** Hindernis heute: 'used' = Plan genutzt, 'missed' = nicht genutzt, 'none' = kam nicht vor. */
+    outcome: text('outcome').$type<WoopOutcome>(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('woop_logs_woop_day_idx').on(t.woopId, t.day)],
+);
+
+export type FormCheckRow = typeof formChecks.$inferSelect;
+export type WoopRow = typeof woops.$inferSelect;
+export type WoopLogRow = typeof woopLogs.$inferSelect;
 export type CustomEquipmentRow = typeof customEquipment.$inferSelect;
 export type HabitRow = typeof habits.$inferSelect;
 export type HabitLogRow = typeof habitLogs.$inferSelect;

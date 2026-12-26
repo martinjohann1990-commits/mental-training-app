@@ -3,7 +3,7 @@
  *
  * Aufbau der ZIP-Datei:
  *   data.json         { format, version, schemaVersion, exportedAt, app, tables: { <tabelle>: Zeilen[] } }
- *   photos/<datei>    Fortschrittsfotos und eigene Übungsmedien
+ *   photos/<datei>    Fortschrittsfotos, eigene Übungsmedien und Bilder vom Technik-Check
  *
  * Die Zeilen sind Roh-Zeilen aus SQLite (Zeitstempel als Zahlen, JSON-Spalten als Text) –
  * dadurch ist der Export unabhängig von einzelnen Spalten und verlustfrei.
@@ -29,6 +29,9 @@ export const BACKUP_TABLES = [
   'habits',
   'habit_logs',
   'goals',
+  'form_checks',
+  'woops',
+  'woop_logs',
 ] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
@@ -47,6 +50,7 @@ export type BackupData = {
 /** Spalten, die gerätespezifisch sind und beim Wiederherstellen geleert werden. */
 export const DEVICE_SPECIFIC_COLUMNS: Partial<Record<BackupTable, string[]>> = {
   habits: ['reminder_notification_id'],
+  woops: ['reminder_notification_id'],
 };
 
 export function buildBackup(tables: Partial<Record<BackupTable, Row[]>>, schemaVersion: number, now: number, app = 'Satzwerk'): BackupData {
@@ -61,6 +65,14 @@ export function mediaRefs(tables: Partial<Record<BackupTable, Row[]>>): string[]
   };
   tables.progress_photos?.forEach((r) => add(r.uri));
   tables.exercises?.forEach((r) => add(r.media_uri));
+  tables.form_checks?.forEach((r) => {
+    try {
+      const images: unknown = typeof r.images === 'string' ? JSON.parse(r.images) : r.images;
+      if (Array.isArray(images)) images.forEach((i: { file?: unknown } | null) => add(i?.file));
+    } catch {
+      // unlesbarer Eintrag: Bilder fehlen dann in der Sicherung, der Rest bleibt erhalten
+    }
+  });
   return [...refs];
 }
 
