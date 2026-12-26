@@ -60,6 +60,14 @@ Workout-Tracker für Android (Expo / React Native). Spezifikation: [`../SPEC.md`
 - **Startseite:** Wochenübersicht mit Serie, „Als Nächstes“ (Routinen reihum im zuletzt genutzten Ordner), geschätzte Dauer.
 - Warnung bei ungespeicherten Änderungen, Standard-Pausenzeit, „Vorher“ getrennt nach Aufwärm- und Arbeitssätzen.
 
+### Danach ergänzt
+
+- **Pause überall:** Leiste und Signalton laufen in der ganzen App (`src/components/workout/rest-host.tsx`), nicht nur im Workout-Bildschirm.
+- **Workouts nachträglich bearbeiten:** Sätze, Übungen, Datum, Startzeit, Dauer, Notizen (`src/app/workout/edit.tsx`). Läuft ein Workout über 3 Stunden, fragt der Abschluss nach der echten Dauer.
+- **Letzte Gewichte vorausfüllen:** Beim Start einer Routine stehen die Gewichte aus dem letzten Workout *dieser* Routine drin; die Wdh. der Routine bleiben als Ziel. Nach einer Änderung an der Routine gelten zuerst deren Werte (`routines.updatedAt`). Abschaltbar in den Einstellungen.
+- **Rekorde live:** Pokal und Hinweis direkt beim Abhaken (`src/domain/live-records.ts`).
+- **Vorschläge nur mit vorhandenen Gewichten:** Fehlt das letzte Gewicht in „Meine Gewichte“, wird auf eine vorhandene Stufe mit gleichwertigen Wdh. ausgewichen.
+
 ## APK / Updates
 - APK-Builds über EAS (`eas.json`, Profil `preview`), Projekt: https://expo.dev/accounts/martinjo90/projects/satzwerk
 - Updates ohne Neuinstallation über EAS Update (Kanal `preview`), solange keine neuen nativen Module dazukommen

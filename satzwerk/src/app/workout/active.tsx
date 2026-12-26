@@ -9,14 +9,19 @@ import { RestBar, useNow } from '@/components/workout/rest-bar';
 import { AppText, Button, EmptyState, TextField } from '@/components/ui';
 import { type PreviousSet, previousSetsFor } from '@/db/repo/workouts';
 import { alignPrevious } from '@/domain/draft-ops';
+import { liveRecords } from '@/domain/live-records';
+import { PR_LABELS } from '@/domain/stats';
 import { formatDuration, formatVolume } from '@/domain/units';
 import { workoutSummary } from '@/domain/workout';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
+import { useHistory } from '@/hooks/use-history';
 import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
 import { confirmAction, notify } from '@/lib/confirm';
-import { tapFeedback } from '@/lib/rest-alerts';
+import { formatPRValue } from '@/lib/format-pr';
+import { celebrate, tapFeedback } from '@/lib/rest-alerts';
 import { useActiveWorkout } from '@/stores/active-workout';
 import { useSettings } from '@/stores/settings';
+import { showSnack } from '@/stores/snackbar';
 import { spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
@@ -54,6 +59,15 @@ export default function ActiveWorkoutScreen() {
   const draft = store.draft;
   const unit = useSettings((s) => s.unit);
   const [previous, setPrevious] = useState<Record<string, PreviousSet[]>>({});
+
+  const history = useHistory();
+  const records = useMemo(() => (history && draft ? liveRecords(history.sets, draft.exercises) : undefined), [history, draft]);
+
+  const setScreenOpen = store.setScreenOpen;
+  useEffect(() => {
+    setScreenOpen(true);
+    return () => setScreenOpen(false);
+  }, [setScreenOpen]);
 
   const exerciseIds = useMemo(() => (draft?.exercises ?? []).map((e) => e.exerciseId).sort().join(','), [draft?.exercises]);
   useEffect(() => {
@@ -141,6 +155,8 @@ export default function ActiveWorkoutScreen() {
           exercises={draft.exercises}
           onChange={store.setExercises}
           previous={previous}
+          history={history}
+          records={records}
           onToggleSet={(exKey, setKey) => {
             const ex = draft.exercises.find((e) => e.key === exKey);
             if (!ex) return;
@@ -150,7 +166,12 @@ export default function ActiveWorkoutScreen() {
             const ok = store.toggleSet(exKey, setKey, info?.loggingType ?? 'weight_reps', fallback, nextExerciseName(exKey, setKey));
             if (!ok) return notify('Satz leer', 'Trage zuerst Wiederholungen bzw. Zeit ein.');
             Keyboard.dismiss();
-            tapFeedback();
+            // Mit dem Stand nach dem Abhaken rechnen (leere Felder wurden evtl. aufgefüllt).
+            const now = useActiveWorkout.getState().draft;
+            const record = history && now ? liveRecords(history.sets, now.exercises).get(setKey) : undefined;
+            if (!record) return tapFeedback();
+            celebrate();
+            showSnack(`🏆 Neuer Rekord! ${info?.name ?? 'Übung'} – ${PR_LABELS[record.kind]}: ${formatPRValue(record.kind, record.value, unit)}`);
           }}
           onIntervalResult={(exKey, config, reps) => store.applyInterval(exKey, config, reps)}
         />

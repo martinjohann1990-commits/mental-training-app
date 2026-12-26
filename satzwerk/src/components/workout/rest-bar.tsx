@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatDuration } from '@/domain/units';
-import { buzz } from '@/lib/rest-alerts';
 import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
@@ -22,32 +21,18 @@ export function RestBar({
   rest,
   onAdjust,
   onSkip,
+  onOpen,
 }: {
   rest: { endsAt: number; total: number };
   onAdjust: (delta: number) => void;
   onSkip: () => void;
+  /** Außerhalb des Workout-Bildschirms: Antippen öffnet das Workout. */
+  onOpen?: () => void;
 }) {
   const c = useColors();
   const now = useNow();
   const remaining = Math.max(0, Math.ceil((rest.endsAt - now) / 1000));
   const progress = rest.total > 0 ? Math.min(1, remaining / rest.total) : 0;
-  const firedFor = useRef<number | null>(null);
-  const lastTick = useRef<number | null>(null);
-
-  useEffect(() => {
-    // 3-2-1: kurzer Ton
-    if (remaining > 0 && remaining <= 3 && lastTick.current !== remaining) {
-      lastTick.current = remaining;
-      buzz('tick');
-    }
-    if (remaining === 0 && firedFor.current !== rest.endsAt) {
-      firedFor.current = rest.endsAt;
-      // Nur piepen, wenn das Ende gerade erst erreicht wurde (nicht nach Rückkehr aus dem Hintergrund –
-      // dann hat bereits die Benachrichtigung mit Ton gemeldet).
-      if (Date.now() - rest.endsAt < 3000) buzz('end');
-      onSkip();
-    }
-  }, [remaining, rest.endsAt, onSkip]);
 
   return (
     <View style={[styles.bar, { backgroundColor: c.surfaceAlt, borderColor: c.border }]}>
@@ -55,14 +40,14 @@ export function RestBar({
       <Pressable accessibilityRole="button" accessibilityLabel="Pause um 15 Sekunden verkürzen" onPress={() => onAdjust(-15)} style={styles.btn}>
         <AppText style={{ fontWeight: '700' }}>−15</AppText>
       </Pressable>
-      <View style={{ flex: 1, alignItems: 'center' }}>
+      <Pressable disabled={!onOpen} accessibilityRole={onOpen ? 'button' : undefined} accessibilityLabel={onOpen ? 'Zum laufenden Workout' : undefined} onPress={onOpen} style={{ flex: 1, alignItems: 'center' }}>
         <AppText variant="caption" muted>
-          Pause
+          {onOpen ? 'Pause · zum Workout' : 'Pause'}
         </AppText>
         <AppText accessibilityLiveRegion="polite" style={{ fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
           {formatDuration(remaining)}
         </AppText>
-      </View>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Pause um 15 Sekunden verlängern" onPress={() => onAdjust(15)} style={styles.btn}>
         <AppText style={{ fontWeight: '700' }}>+15</AppText>
       </Pressable>

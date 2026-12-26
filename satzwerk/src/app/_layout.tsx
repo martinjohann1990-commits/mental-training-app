@@ -11,6 +11,7 @@ import { initDatabase } from '@/db/client';
 import { seedDatabase } from '@/db/seed';
 import { AppLockOverlay } from '@/components/lock-gate';
 import { SnackbarHost } from '@/components/snackbar';
+import { RestHost } from '@/components/workout/rest-host';
 import { initRestAlerts } from '@/lib/rest-alerts';
 import { initSounds } from '@/lib/sounds';
 import { subscribeAutoLock } from '@/stores/app-lock';
@@ -111,6 +112,7 @@ export default function RootLayout() {
           <Stack.Screen name="routine/[id]" options={{ title: 'Routine' }} />
           <Stack.Screen name="workout/active" options={{ title: 'Workout', gestureEnabled: false }} />
           <Stack.Screen name="workout/finish" options={{ title: 'Workout abschließen', presentation: 'modal' }} />
+          <Stack.Screen name="workout/edit" options={{ title: 'Workout bearbeiten' }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="review" options={{ title: 'Rückblick' }} />
           <Stack.Screen name="body/index" options={{ title: 'Körper' }} />
@@ -129,6 +131,7 @@ export default function RootLayout() {
           <Stack.Screen name="ai/prompt" options={{ title: 'KI-Plan' }} />
           <Stack.Screen name="ai/import" options={{ title: 'KI-Plan importieren' }} />
         </Stack>
+        <RestHost />
         <SnackbarHost />
         <AppLockOverlay />
       </ThemeProvider>

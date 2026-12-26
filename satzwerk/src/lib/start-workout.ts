@@ -1,7 +1,11 @@
 import { router } from 'expo-router';
 
+import { getRoutine } from '@/db/repo/routines';
+import { lastRoutineSets } from '@/db/repo/workouts';
+import { prefillFromLast, routineToDraftExercises } from '@/domain/routine';
 import type { DraftExercise } from '@/domain/workout';
 import { useActiveWorkout } from '@/stores/active-workout';
+import { useSettings } from '@/stores/settings';
 
 import { confirmAction } from './confirm';
 
@@ -19,4 +23,13 @@ export function startWorkoutFrom(name: string, exercises: DraftExercise[], routi
   } else {
     go();
   }
+}
+
+/** Startet eine Routine; Gewichte vom letzten Mal werden eingetragen (abschaltbar in den Einstellungen). */
+export async function startRoutine(id: string): Promise<void> {
+  const routine = await getRoutine(id);
+  if (!routine) return;
+  const exercises = routineToDraftExercises(routine.exercises);
+  const last = useSettings.getState().prefillLast ? await lastRoutineSets(id, routine.updatedAt.getTime()) : {};
+  startWorkoutFrom(routine.name, prefillFromLast(exercises, last), id);
 }

@@ -1,9 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { FormScrollView, KeyboardScreen } from '@/components/form-scroll';
 import { AppText, Button, Card, EmptyState, SectionHeader, TextField, ToggleRow } from '@/components/ui';
+import { ENERGY, FEELINGS, Scale } from '@/components/workout/feeling';
 import { describeDiff, RoutineUpdateSheet } from '@/components/workout/routine-update';
 import { createRoutine, getRoutine, updateRoutineExercises } from '@/db/repo/routines';
 import { saveWorkout } from '@/db/repo/workouts';
@@ -17,57 +18,10 @@ import { goBack } from '@/lib/navigation';
 import { useActiveWorkout } from '@/stores/active-workout';
 import { useSettings } from '@/stores/settings';
 import { showSnack } from '@/stores/snackbar';
-import { radius, spacing } from '@/theme/colors';
-import { useColors } from '@/theme/use-theme';
+import { spacing } from '@/theme/colors';
 
-const FEELINGS = ['😫', '😕', '😐', '🙂', '🔥'];
-const ENERGY = ['Leer', 'Müde', 'Okay', 'Gut', 'Top'];
-
-function Scale({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: string[];
-  value: number | null;
-  onChange: (v: number | null) => void;
-}) {
-  const c = useColors();
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <AppText variant="label" muted>
-        {label}
-      </AppText>
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        {options.map((o, i) => {
-          const v = i + 1;
-          const active = value === v;
-          return (
-            <Pressable
-              key={o}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: active }}
-              accessibilityLabel={`${label}: ${v} von 5`}
-              onPress={() => onChange(active ? null : v)}
-              style={{
-                flex: 1,
-                alignItems: 'center',
-                paddingVertical: 10,
-                borderRadius: radius.md,
-                backgroundColor: active ? c.accentMuted : c.surfaceAlt,
-                borderWidth: 1,
-                borderColor: active ? c.accent : 'transparent',
-              }}>
-              <AppText style={{ fontSize: o.length <= 2 ? 22 : 13, fontWeight: '700' }}>{o}</AppText>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
+/** Ab 3 Stunden wurde das Beenden wahrscheinlich vergessen. */
+const LONG_WORKOUT = 3 * 3_600_000;
 
 export default function FinishWorkoutScreen() {
   const draft = useActiveWorkout((s) => s.draft);
@@ -81,7 +35,8 @@ export default function FinishWorkoutScreen() {
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [routine, setRoutine] = useState<RoutineRow | null>(null);
-  const [endedAt] = useState(() => Date.now());
+  const [openedAt] = useState(() => Date.now());
+  const [minutes, setMinutes] = useState('');
   const routineId = draft?.routineId ?? null;
 
   useEffect(() => {
@@ -90,6 +45,10 @@ export default function FinishWorkoutScreen() {
 
   if (!draft) return <EmptyState icon="check-circle-outline" title="Kein laufendes Workout" />;
   const summary = workoutSummary(draft);
+  // Beenden vergessen? Dann lässt sich die Dauer direkt korrigieren.
+  const tooLong = openedAt - draft.startedAt > LONG_WORKOUT;
+  const corrected = parseInt(minutes, 10);
+  const endedAt = tooLong && corrected > 0 ? Math.min(openedAt, draft.startedAt + corrected * 60_000) : openedAt;
   const openSets = draft.exercises.reduce((n, e) => n + e.sets.filter((s) => !s.completed).length, 0);
   const diff = routine ? compareWithRoutine(routine.exercises, draft.exercises) : null;
   const nameOf = (id: string) => map.get(id)?.name ?? 'Übung';
@@ -138,6 +97,15 @@ export default function FinishWorkoutScreen() {
             </View>
           ))}
         </Card>
+        {tooLong && (
+          <Card>
+            <AppText style={{ fontWeight: '700' }}>Beenden vergessen?</AppText>
+            <AppText variant="caption" muted>
+              Das Workout läuft seit über {Math.floor((openedAt - draft.startedAt) / 3_600_000)} Stunden. Trag hier die echte Dauer ein, sonst verfälscht es deine Statistik.
+            </AppText>
+            <TextField label="Tatsächliche Dauer (Minuten)" value={minutes} onChangeText={setMinutes} keyboardType="number-pad" placeholder="z. B. 60" />
+          </Card>
+        )}
         {openSets > 0 && (
           <AppText variant="caption" muted>
             {openSets} {openSets === 1 ? 'Satz ist' : 'Sätze sind'} noch offen und {openSets === 1 ? 'wird' : 'werden'} nicht gespeichert.

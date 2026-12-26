@@ -10,10 +10,12 @@ import { allFoldersQuery, allRoutinesQuery, createRoutine, deleteRoutine, update
 import type { RoutineRow } from '@/db/schema';
 import { draftToRoutineExercises, routineToDraftExercises } from '@/domain/routine';
 import type { DraftExercise } from '@/domain/workout';
+import { useHistory } from '@/hooks/use-history';
 import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { confirmAction, notify } from '@/lib/confirm';
 import { goBack } from '@/lib/navigation';
-import { startWorkoutFrom } from '@/lib/start-workout';
+import { startRoutine } from '@/lib/start-workout';
+import { useSettings } from '@/stores/settings';
 import { showSnack } from '@/stores/snackbar';
 import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
@@ -39,6 +41,8 @@ function RoutineForm({ routine, initialFolderId }: { routine: RoutineRow | null;
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const c = useColors();
+  const prefillLast = useSettings((s) => s.prefillLast);
+  const history = useHistory();
   const leave = useUnsavedGuard(dirty);
 
   const change = (fn: (l: DraftExercise[]) => DraftExercise[]) => {
@@ -119,9 +123,11 @@ function RoutineForm({ routine, initialFolderId }: { routine: RoutineRow | null;
 
         <SectionHeader>Übungen</SectionHeader>
         <AppText variant="caption" muted>
-          Diese Werte sind beim Workout vorausgefüllt.
+          {prefillLast
+            ? 'Diese Werte gelten beim nächsten Workout. Danach trägt die App die Gewichte vom letzten Mal ein, bis du hier etwas änderst.'
+            : 'Diese Werte sind beim Workout vorausgefüllt.'}
         </AppText>
-        <ExerciseListEditor mode="routine" exercises={exercises} onChange={change} />
+        <ExerciseListEditor mode="routine" exercises={exercises} onChange={change} history={history} />
 
         <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
           {routine && (
@@ -131,7 +137,7 @@ function RoutineForm({ routine, initialFolderId }: { routine: RoutineRow | null;
               disabled={exercises.length === 0}
               onPress={async () => {
                 const rid = dirty ? await save() : routine.id;
-                if (rid) startWorkoutFrom(name || routine.name, routineToDraftExercises(draftToRoutineExercises(exercises)), rid);
+                if (rid) await startRoutine(rid);
               }}
             />
           )}

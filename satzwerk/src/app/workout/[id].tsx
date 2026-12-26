@@ -1,14 +1,15 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
+import { ENERGY, FEELINGS } from '@/components/workout/feeling';
 import { formatSetValues } from '@/components/workout/exercise-card';
-import { AppText, Button, Card, EmptyState } from '@/components/ui';
+import { AppText, Button, Card, EmptyState, Icon } from '@/components/ui';
 import { createRoutine } from '@/db/repo/routines';
 import { deleteWorkout, detailToDraftExercises, getWorkoutDetail, type WorkoutDetail } from '@/db/repo/workouts';
 import { describeInterval } from '@/domain/interval';
 import { draftToRoutineExercises } from '@/domain/routine';
-import { formatDuration, formatWeight } from '@/domain/units';
+import { formatDuration, formatVolume } from '@/domain/units';
 import { PR_LABELS, prsInWorkout } from '@/domain/stats';
 import { fieldsFor, SET_TYPES, setVolume } from '@/domain/workout';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
@@ -21,9 +22,6 @@ import { startWorkoutFrom } from '@/lib/start-workout';
 import { useSettings } from '@/stores/settings';
 import { spacing } from '@/theme/colors';
 
-const FEELINGS = ['😫', '😕', '😐', '🙂', '🔥'];
-const ENERGY = ['Leer', 'Müde', 'Okay', 'Gut', 'Top'];
-
 export default function WorkoutDetailScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const map = useExerciseMap();
@@ -32,17 +30,21 @@ export default function WorkoutDetailScreen() {
   const history = useHistory();
   const prs = useMemo(() => (history ? prsInWorkout(history.sets, id) : []), [history, id]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void getWorkoutDetail(id).then((d) => !cancelled && setDetail(d));
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+  // Bei jedem Fokus laden: Nach dem Bearbeiten sollen die neuen Werte erscheinen.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void getWorkoutDetail(id).then((d) => !cancelled && setDetail(d));
+      return () => {
+        cancelled = true;
+      };
+    }, [id]),
+  );
 
   if (detail === undefined) return null;
   if (detail === null) return <EmptyState icon="alert-circle-outline" title="Workout nicht gefunden" />;
 
+  const edit = () => router.push({ pathname: '/workout/edit', params: { id } });
   const durationSec = (detail.endedAt.getTime() - detail.startedAt.getTime()) / 1000;
   const volume = detail.exercises.reduce(
     (acc, e) => acc + e.sets.filter((s) => s.type !== 'warmup').reduce((a, s) => a + setVolume(s), 0),
@@ -52,7 +54,16 @@ export default function WorkoutDetailScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}>
-      <Stack.Screen options={{ title: fresh ? 'Gespeichert ✓' : 'Workout' }} />
+      <Stack.Screen
+        options={{
+          title: fresh ? 'Gespeichert ✓' : 'Workout',
+          headerRight: () => (
+            <Pressable accessibilityRole="button" accessibilityLabel="Workout bearbeiten" hitSlop={8} onPress={edit} style={{ padding: 8, marginRight: 8 }}>
+              <Icon name="pencil-outline" />
+            </Pressable>
+          ),
+        }}
+      />
       <View>
         <AppText variant="title">{detail.name}</AppText>
         <AppText muted>
@@ -65,7 +76,7 @@ export default function WorkoutDetailScreen() {
         {[
           ['Dauer', formatDuration(durationSec)],
           ['Sätze', String(setCount)],
-          ['Volumen', formatWeight(volume, unit)],
+          ['Volumen', formatVolume(volume, unit)],
           ['Rekorde', String(new Set(prs.map((p) => p.exerciseId)).size)],
         ].map(([k, v]) => (
           <View key={k} style={{ alignItems: 'center' }}>
@@ -143,6 +154,7 @@ export default function WorkoutDetailScreen() {
           icon="replay"
           onPress={() => startWorkoutFrom(detail.name, detailToDraftExercises(detail), detail.routineId)}
         />
+        <Button title="Bearbeiten" icon="pencil-outline" variant="secondary" onPress={edit} />
         <Button
           title="Als Routine speichern"
           icon="content-save-outline"

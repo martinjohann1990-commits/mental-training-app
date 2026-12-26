@@ -17,6 +17,8 @@ type SettingsState = {
   defaultRest: number;
   /** Letzte Wahl: neue Gewichte/Wdh. nach dem Workout in die Routine übernehmen. */
   updateRoutineValues: boolean;
+  /** Beim Start einer Routine die Gewichte vom letzten Mal eintragen. */
+  prefillLast: boolean;
   load: () => Promise<void>;
   setUnit: (unit: Unit) => void;
   setTheme: (theme: ThemePreference) => void;
@@ -25,6 +27,7 @@ type SettingsState = {
   setRestSound: (on: boolean) => void;
   setDefaultRest: (seconds: number) => void;
   setUpdateRoutineValues: (on: boolean) => void;
+  setPrefillLast: (on: boolean) => void;
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -39,6 +42,7 @@ export const useSettings = create<SettingsState>((set) => ({
   restSound: true,
   defaultRest: 90,
   updateRoutineValues: false,
+  prefillLast: true,
   load: async () => {
     const s = await readAllSettings();
     set({
@@ -50,6 +54,7 @@ export const useSettings = create<SettingsState>((set) => ({
       restSound: s.restSound !== false,
       defaultRest: typeof s.defaultRest === 'number' && s.defaultRest >= 0 ? s.defaultRest : 90,
       updateRoutineValues: s.updateRoutineValues === true,
+      prefillLast: s.prefillLast !== false,
     });
   },
   setUnit: (unit) => {
@@ -75,6 +80,10 @@ export const useSettings = create<SettingsState>((set) => ({
   setDefaultRest: (defaultRest) => {
     set({ defaultRest });
     void writeSetting('defaultRest', defaultRest);
+  },
+  setPrefillLast: (prefillLast) => {
+    set({ prefillLast });
+    void writeSetting('prefillLast', prefillLast);
   },
   setUpdateRoutineValues: (updateRoutineValues) => {
     set({ updateRoutineValues });

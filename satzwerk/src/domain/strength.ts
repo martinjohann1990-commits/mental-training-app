@@ -32,7 +32,13 @@ export function nextHeavier(kg: number, rule: WeightRule): number | null {
     const heavier = rule.options.filter((w) => w > kg + 1e-9);
     return heavier.length ? Math.min(...heavier) : null;
   }
-  return round2(kg + rule.step);
+  // Auf das Raster einrasten: 61 kg → 62,5 kg (nicht 63,5 kg).
+  return round2(Math.max(rule.min, (Math.floor(kg / rule.step + 1e-6) + 1) * rule.step));
+}
+
+/** Lässt sich das Gewicht mit den eingestellten Stufen einstellen? Ohne feste Stufen immer ja. */
+export function isAvailable(kg: number, rule: WeightRule): boolean {
+  return !rule.options?.length || rule.options.some((w) => Math.abs(w - kg) < 0.01);
 }
 
 /** Anteil des 1RM für `reps` Wiederholungen (Umkehrung der Epley-Formel). */
@@ -81,8 +87,10 @@ export function lastWorkSets(history: HistorySet[], exerciseId: string): History
 export type Suggestion = {
   weight: number;
   reps: number;
-  /** progress = mehr Gewicht, reps = mehr Wdh. (Gewichtssprung zu groß), hold = Gewicht halten, e1rm = aus 1RM berechnet */
-  reason: 'progress' | 'reps' | 'hold' | 'e1rm';
+  /** progress = mehr Gewicht, reps = mehr Wdh. (Gewichtssprung zu groß), hold = Gewicht halten, e1rm = aus 1RM berechnet, swap = letztes Gewicht nicht vorhanden */
+  reason: 'progress' | 'reps' | 'hold' | 'e1rm' | 'swap';
+  /** Bei reason 'swap': das Gewicht vom letzten Mal. */
+  lastWeight?: number;
   /** Nächste Stufe, auf die bei reason 'reps' hingearbeitet wird. */
   nextWeight?: number;
 };
@@ -90,6 +98,10 @@ export type Suggestion = {
 /** Ab diesem Sprung (z. B. Kettlebell 16 → 24) erst Wiederholungen steigern. */
 const BIG_JUMP = 1.2;
 const REPS_BEFORE_BIG_JUMP = 12;
+/** So viele Wdh. unter dem Ziel war das Gewicht für den neuen Zielbereich zu schwer (z. B. 5er-Tag → 10er-Tag). */
+const FAR_BELOW_TARGET = 3;
+/** Mindestens so viele Wdh. müssen drin sein, wenn auf ein schwereres Gewicht ausgewichen wird. */
+const MIN_SWAP_REPS = 4;
 
 /**
  * Vorschlag für die nächste Einheit (doppelte Progression):
@@ -111,8 +123,21 @@ export function suggestSet(opts: {
     const target = opts.targetReps ?? minReps;
     const rpes = atTop.map((s) => s.rpe).filter((r): r is number => typeof r === 'number');
     const tooHard = rpes.length > 0 && Math.max(...rpes) > 9;
-    if (minReps < target || tooHard) return { weight: top, reps: target, reason: 'hold' };
     const next = nextHeavier(top, rule);
+    const reached = minReps >= target && !tooHard;
+    if (!isAvailable(top, rule) && !(reached && next !== null && next / top <= BIG_JUMP)) {
+      // Letztes Gewicht ist nicht (mehr) vorhanden: die Stufe darunter oder darüber mit gleichwertigen Wdh. –
+      // je nachdem, was näher am Wdh.-Ziel liegt. Schwerer nur, wenn noch ordentliche Sätze möglich sind.
+      const equalReps = (w: number) => Math.min(30, Math.floor(30 * ((top * (1 + minReps / 30)) / w - 1) + 1e-6));
+      const lighter = snapDown(top, rule);
+      const useHeavier = next !== null && equalReps(next) >= MIN_SWAP_REPS && Math.abs(equalReps(next) - target) < Math.abs(equalReps(lighter) - target);
+      const weight = useHeavier ? next : lighter;
+      return { weight, reps: Math.max(1, equalReps(weight)), reason: 'swap', lastWeight: top };
+    }
+    if (!reached) {
+      const lighter = oneRepMax && target - minReps >= FAR_BELOW_TARGET ? recommendWeight(oneRepMax.value, target, rule) : top;
+      return lighter < top ? { weight: lighter, reps: target, reason: 'e1rm' } : { weight: top, reps: target, reason: 'hold' };
+    }
     if (next === null) return { weight: top, reps: minReps + 1, reason: 'reps' };
     if (next / top > BIG_JUMP && minReps < REPS_BEFORE_BIG_JUMP) return { weight: top, reps: minReps + 1, reason: 'reps', nextWeight: next };
     return { weight: next, reps: target, reason: 'progress' };

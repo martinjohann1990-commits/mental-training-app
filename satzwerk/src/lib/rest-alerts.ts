@@ -79,6 +79,11 @@ export function tapFeedback(): void {
   if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 }
 
+/** Kräftigeres Feedback bei einem neuen Rekord (ohne Ton). */
+export function celebrate(): void {
+  if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+}
+
 /** Haptisches Feedback im Vordergrund (Pause vorbei / Phasenwechsel im Intervall). */
 export function buzz(kind: 'end' | 'tick' | 'phase' = 'end'): void {
   playSound(kind === 'tick' ? 'tick' : 'end');

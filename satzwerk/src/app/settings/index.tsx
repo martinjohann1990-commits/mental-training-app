@@ -12,7 +12,7 @@ import { useSettings } from '@/stores/settings';
 import { spacing } from '@/theme/colors';
 
 export default function SettingsScreen() {
-  const { unit, theme, setUnit, setTheme, appLock, setAppLock, restSound, setRestSound, defaultRest, setDefaultRest } = useSettings();
+  const { unit, theme, setUnit, setTheme, appLock, setAppLock, restSound, setRestSound, defaultRest, setDefaultRest, prefillLast, setPrefillLast } = useSettings();
   const active = useActiveEquipment();
   const list = (w: number[]) => (w.length > 4 ? `${formatDecimal(w[0])}–${formatDecimal(w[w.length - 1])} kg (${w.length})` : `${w.map(formatDecimal).join(', ')} kg`);
   const db = active ? dumbbellWeights(active.config.dumbbells) : [];
@@ -29,6 +29,8 @@ export default function SettingsScreen() {
           subtitle={active ? `Aktives Profil: ${active.name}` : undefined}
           onPress={() => router.push('/settings/equipment')}
         />
+        <Divider />
+        <ToggleRow label="Letzte Gewichte vorausfüllen" hint="Beim Start einer Routine stehen die Gewichte vom letzten Mal schon drin" value={prefillLast} onChange={setPrefillLast} />
       </Card>
 
       <SectionHeader>Einheiten</SectionHeader>

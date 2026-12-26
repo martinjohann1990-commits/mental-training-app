@@ -34,6 +34,10 @@ export async function createRoutine(input: RoutineInput): Promise<string> {
 }
 
 export async function updateRoutine(id: string, input: RoutineInput): Promise<void> {
+  // `updatedAt` steht für geänderte Vorgaben: Danach gelten beim Start die Routinen-Werte statt der letzten
+  // (siehe lastRoutineSets). Umbenennen oder Verschieben zählt nicht.
+  const before = await getRoutine(id);
+  const changed = JSON.stringify(before?.exercises) !== JSON.stringify(input.exercises);
   await db
     .update(routines)
     .set({
@@ -41,7 +45,7 @@ export async function updateRoutine(id: string, input: RoutineInput): Promise<vo
       notes: input.notes.trim(),
       folderId: input.folderId,
       exercises: input.exercises,
-      updatedAt: new Date(),
+      ...(changed && { updatedAt: new Date() }),
     })
     .where(eq(routines.id, id));
 }
@@ -67,7 +71,7 @@ export async function duplicateRoutine(id: string): Promise<string | null> {
 }
 
 export async function moveRoutineToFolder(id: string, folderId: string | null): Promise<void> {
-  await db.update(routines).set({ folderId, updatedAt: new Date() }).where(eq(routines.id, id));
+  await db.update(routines).set({ folderId }).where(eq(routines.id, id));
 }
 
 export async function deleteRoutine(id: string): Promise<void> {

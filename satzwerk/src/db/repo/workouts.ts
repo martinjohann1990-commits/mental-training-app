@@ -1,5 +1,6 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 
+import type { LastSets } from '@/domain/routine';
 import type { DraftExercise, SetType, SetValues, WorkoutDraft } from '@/domain/workout';
 import { newKey, pruneDraft } from '@/domain/workout';
 import { newId } from '@/lib/id';
@@ -8,6 +9,41 @@ import { db } from '../client';
 import { routines, workoutExercises, workouts, workoutSets, type WorkoutRow } from '../schema';
 
 export type WorkoutMeta = { name: string; notes: string; rating: number | null; energy: number | null };
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function insertExercises(tx: Tx, workoutId: string, exercises: DraftExercise[]): Promise<void> {
+  for (const [pos, ex] of exercises.entries()) {
+    const wexId = newId('we_');
+    await tx.insert(workoutExercises).values({
+      id: wexId,
+      workoutId,
+      exerciseId: ex.exerciseId,
+      position: pos,
+      supersetGroup: ex.supersetGroup,
+      restSeconds: ex.restSeconds,
+      note: ex.note,
+      interval: ex.interval,
+    });
+    if (ex.sets.length > 0) {
+      await tx.insert(workoutSets).values(
+        ex.sets.map((s, i) => ({
+          id: newId('ws_'),
+          workoutExerciseId: wexId,
+          position: i,
+          type: s.type,
+          weight: s.weight,
+          reps: s.reps,
+          repsRight: s.repsRight,
+          duration: s.duration,
+          distance: s.distance,
+          rpe: s.rpe,
+          note: s.note,
+        })),
+      );
+    }
+  }
+}
 
 /** Speichert ein abgeschlossenes Workout (nur abgehakte Sätze). */
 export async function saveWorkout(draft: WorkoutDraft, meta: WorkoutMeta, endedAt = Date.now()): Promise<string> {
@@ -28,38 +64,30 @@ export async function saveWorkout(draft: WorkoutDraft, meta: WorkoutMeta, endedA
       createdAt: new Date(endedAt),
       updatedAt: new Date(endedAt),
     });
-    for (const [pos, ex] of pruned.exercises.entries()) {
-      const wexId = newId('we_');
-      await tx.insert(workoutExercises).values({
-        id: wexId,
-        workoutId: id,
-        exerciseId: ex.exerciseId,
-        position: pos,
-        supersetGroup: ex.supersetGroup,
-        restSeconds: ex.restSeconds,
-        note: ex.note,
-        interval: ex.interval,
-      });
-      if (ex.sets.length > 0) {
-        await tx.insert(workoutSets).values(
-          ex.sets.map((s, i) => ({
-            id: newId('ws_'),
-            workoutExerciseId: wexId,
-            position: i,
-            type: s.type,
-            weight: s.weight,
-            reps: s.reps,
-            repsRight: s.repsRight,
-            duration: s.duration,
-            distance: s.distance,
-            rpe: s.rpe,
-            note: s.note,
-          })),
-        );
-      }
-    }
+    await insertExercises(tx, id, pruned.exercises);
   });
   return id;
+}
+
+/** Überschreibt ein gespeichertes Workout samt aller Übungen und Sätze (nachträgliches Bearbeiten). */
+export async function updateWorkout(id: string, meta: WorkoutMeta & { startedAt: number; endedAt: number }, exercises: DraftExercise[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(workouts)
+      .set({
+        name: meta.name.trim() || 'Workout',
+        notes: meta.notes.trim(),
+        rating: meta.rating,
+        energy: meta.energy,
+        startedAt: new Date(meta.startedAt),
+        endedAt: new Date(meta.endedAt),
+        updatedAt: new Date(),
+      })
+      .where(eq(workouts.id, id));
+    // Sätze hängen per Fremdschlüssel (cascade) an den Übungen.
+    await tx.delete(workoutExercises).where(eq(workoutExercises.workoutId, id));
+    await insertExercises(tx, id, exercises);
+  });
 }
 
 /** Voll qualifiziert – Drizzle würde in Unterabfragen sonst nur `id` schreiben (mehrdeutig). */
@@ -133,8 +161,8 @@ export async function getWorkoutDetail(id: string): Promise<WorkoutDetail | null
   };
 }
 
-/** Workout → Übungsliste für „Wiederholen“ (Werte als Vorgabe, nichts abgehakt). */
-export function detailToDraftExercises(d: WorkoutDetail): DraftExercise[] {
+/** Workout → Übungsliste für „Wiederholen“ (nichts abgehakt). `keepDetails` behält RPE und Satznotizen (Bearbeiten). */
+export function detailToDraftExercises(d: WorkoutDetail, keepDetails = false): DraftExercise[] {
   return d.exercises.map((e) => ({
     key: newKey(),
     exerciseId: e.exerciseId,
@@ -150,8 +178,8 @@ export function detailToDraftExercises(d: WorkoutDetail): DraftExercise[] {
       repsRight: s.repsRight,
       duration: s.duration,
       distance: s.distance,
-      rpe: null,
-      note: '',
+      rpe: keepDetails ? s.rpe : null,
+      note: keepDetails ? s.note : '',
       completed: false,
     })),
   }));
@@ -208,6 +236,43 @@ export async function previousSetsFor(exerciseIds: string[], excludeWorkoutId?: 
       duration: r.duration,
       distance: r.distance,
     });
+  }
+  return result;
+}
+
+/**
+ * Sätze je Übung aus dem jeweils letzten Workout dieser Routine (zum Vorausfüllen).
+ * Workouts vor `since` zählen nicht: Wurde die Routine danach geändert, gelten ihre Werte.
+ */
+export async function lastRoutineSets(routineId: string, since: number): Promise<LastSets> {
+  const rows = await db
+    .select({
+      workoutId: workouts.id,
+      wexId: workoutExercises.id,
+      exerciseId: workoutExercises.exerciseId,
+      type: workoutSets.type,
+      weight: workoutSets.weight,
+      reps: workoutSets.reps,
+      repsRight: workoutSets.repsRight,
+      duration: workoutSets.duration,
+      distance: workoutSets.distance,
+    })
+    .from(workoutSets)
+    .innerJoin(workoutExercises, eq(workoutSets.workoutExerciseId, workoutExercises.id))
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .where(and(eq(workouts.routineId, routineId), gt(workouts.endedAt, new Date(since))))
+    .orderBy(desc(workouts.startedAt), workoutExercises.position, workoutSets.position);
+
+  const result: LastSets = {};
+  const from: Record<string, { workoutId: string; wexId: string }> = {};
+  for (const { workoutId, wexId, exerciseId, ...set } of rows) {
+    const cur = from[exerciseId];
+    if (cur && cur.workoutId !== workoutId) continue;
+    if (cur?.wexId !== wexId) {
+      from[exerciseId] = { workoutId, wexId };
+      (result[exerciseId] ??= []).push([]);
+    }
+    result[exerciseId].at(-1)!.push(set);
   }
   return result;
 }

@@ -8,10 +8,12 @@ import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
 import { AppText } from './ui';
+import { useFloatingBottom } from './workout/rest-host';
 
 export function SnackbarHost() {
   const c = useColors();
   const insets = useSafeAreaInsets();
+  const bottom = useFloatingBottom();
   const { snack, hide } = useSnackbar();
   // Über der Pausenleiste bzw. Tab-Leiste anzeigen.
   const resting = useActiveWorkout((s) => !!s.draft?.rest);
@@ -24,7 +26,7 @@ export function SnackbarHost() {
 
   if (!snack) return null;
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: insets.bottom + (resting ? 96 : 76) }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: resting ? bottom + 84 : insets.bottom + 76 }]}>
       <View accessibilityLiveRegion="polite" style={[styles.bar, { backgroundColor: c.text }]}>
         <AppText style={{ flex: 1, color: c.background, fontWeight: '600' }} numberOfLines={2}>
           {snack.text}

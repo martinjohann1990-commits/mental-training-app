@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import type { HistoryData } from '@/db/repo/history';
 import type { PreviousSet } from '@/db/repo/workouts';
 import * as ops from '@/domain/draft-ops';
+import type { LiveRecord } from '@/domain/live-records';
 import { currentOneRepMax, FREE_WEIGHT, lastWorkSets, type Suggestion, suggestSet, warmupPlan, type WeightRule } from '@/domain/strength';
 import { type DraftExercise, type DraftSet, type IntervalConfig, toggleSupersetWithNext } from '@/domain/workout';
 import { useActiveEquipment } from '@/hooks/use-equipment';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
-import { useHistory } from '@/hooks/use-history';
 import { useWeightRules } from '@/hooks/use-weight-rules';
 import { useSettings } from '@/stores/settings';
 import { showSnack } from '@/stores/snackbar';
@@ -27,6 +28,9 @@ type Props = {
   exercises: DraftExercise[];
   onChange: (fn: (list: DraftExercise[]) => DraftExercise[]) => void;
   previous?: Record<string, PreviousSet[]>;
+  history: HistoryData | null;
+  /** Neue Bestwerte je Satz (Workout-Modus). */
+  records?: ReadonlyMap<string, LiveRecord>;
   /** Nur im Workout-Modus. */
   onToggleSet?: (exKey: string, setKey: string) => void;
   onIntervalResult?: (exKey: string, config: IntervalConfig, totalReps: number | null) => void;
@@ -35,13 +39,12 @@ type Props = {
 const GROUP_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** Übungsliste mit allen Bearbeitungs-Sheets. Gemeinsam für Live-Workout und Routinen-Editor. */
-export function ExerciseListEditor({ mode, exercises, onChange, previous, onToggleSet, onIntervalResult }: Props) {
+export function ExerciseListEditor({ mode, exercises, onChange, previous, history, records, onToggleSet, onIntervalResult }: Props) {
   const map = useExerciseMap();
   const unit = useSettings((s) => s.unit);
   const equipment = useActiveEquipment();
   const defaultRest = useSettings((s) => s.defaultRest);
   const ruleFor = useWeightRules();
-  const history = useHistory();
   const [now] = useState(() => Date.now());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [replaceFor, setReplaceFor] = useState<string | null>(null);
@@ -49,7 +52,7 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
   const [menuFor, setMenuFor] = useState<{ ex: string; view: 'main' | 'rest' } | null>(null);
   const [setFor, setSetFor] = useState<{ ex: string; set: string } | null>(null);
   const [weightFor, setWeightFor] = useState<{ ex: string; set: string } | null>(null);
-  const [following, setFollowing] = useState(true);
+  const [following, setFollowing] = useState(mode !== 'log');
   const [platesFor, setPlatesFor] = useState<string | null>(null);
   const [intervalFor, setIntervalFor] = useState<string | null>(null);
   const [oneRmFor, setOneRmFor] = useState<string | null>(null);
@@ -61,7 +64,7 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
       const info = map.get(ex.exerciseId);
       const rule = info ? ruleFor(info.equipment) : FREE_WEIGHT;
       const loadable = info?.loggingType === 'weight_reps' || info?.loggingType === 'reps_per_side';
-      if (!loadable || !history) {
+      if (mode === 'log' || !loadable || !history) {
         result.set(ex.key, { rule, oneRepMax: null, suggestion: null, loadable, warmup: [] });
         continue;
       }
@@ -73,7 +76,7 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
       result.set(ex.key, { rule, oneRepMax, suggestion, loadable, warmup: untouched && workWeight > 0 ? warmupPlan(workWeight, rule) : [] });
     }
     return result;
-  }, [exercises, map, ruleFor, history, now]);
+  }, [mode, exercises, map, ruleFor, history, now]);
 
   const supersetLabels = useMemo(() => {
     const labels = new Map<string, string>();
@@ -144,6 +147,7 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
             unit={unit}
             previous={ops.alignPrevious(ex.sets, previous?.[ex.exerciseId])}
             suggestion={coach.get(ex.key)?.suggestion}
+            records={records}
             canWarmup={!!coach.get(ex.key)?.warmup.length}
             hasWeightOptions={!!coach.get(ex.key)?.rule.options?.length}
             supersetLabel={supersetLabels.get(ex.key) ?? null}
@@ -216,7 +220,7 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
         name={menuEx ? (map.get(menuEx.exerciseId)?.name ?? 'Übung') : ''}
         initialView={menuFor?.view}
         canReorder={exercises.length > 1}
-        showOneRepMax={!!menuEx && !!coach.get(menuEx.key)?.loadable}
+        showOneRepMax={mode !== 'log' && !!menuEx && !!coach.get(menuEx.key)?.loadable}
         canWarmup={!!menuEx && !!coach.get(menuEx.key)?.warmup.length}
         hasNext={menuIndex >= 0 && menuIndex < exercises.length - 1}
         linkedWithNext={
@@ -275,7 +279,7 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
       <SetDetailSheet
         visible={!!setObj}
         set={setObj}
-        showRpe={mode === 'workout'}
+        showRpe={mode !== 'routine'}
         onClose={() => setSetFor(null)}
         onPatch={(patch) => setFor && patchSet(setFor.ex, setFor.set, patch)}
         onDelete={() => {

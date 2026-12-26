@@ -19,7 +19,6 @@ import {
 } from '@/db/repo/routines';
 import { recentWorkoutsQuery, workoutStartsQuery } from '@/db/repo/workouts';
 import type { RoutineRow } from '@/db/schema';
-import { routineToDraftExercises } from '@/domain/routine';
 import { nextRoutine } from '@/domain/routine-plan';
 import { formatDuration, formatVolume } from '@/domain/units';
 import { GoalCard, HabitTodayRow } from '@/components/habits-goals';
@@ -29,7 +28,7 @@ import { useExerciseMap } from '@/hooks/use-exercise-map';
 import { useGoals } from '@/hooks/use-goals';
 import { useHabits } from '@/hooks/use-habits';
 import { confirmAction } from '@/lib/confirm';
-import { startWorkoutFrom } from '@/lib/start-workout';
+import { startRoutine, startWorkoutFrom } from '@/lib/start-workout';
 import { useActiveWorkout } from '@/stores/active-workout';
 import { useSettings } from '@/stores/settings';
 import { spacing } from '@/theme/colors';
@@ -56,7 +55,6 @@ export default function TrainingScreen() {
   const startTimes = useMemo(() => starts.map((s) => s.startedAt.getTime()), [starts]);
   const lastUsed = useMemo(() => new Map(uses.flatMap((u) => (u.routineId && u.lastAt ? [[u.routineId, u.lastAt.getTime()] as const] : []))), [uses]);
   const next = nextRoutine(routines, lastUsed);
-  const startRoutine = (r: RoutineRow) => startWorkoutFrom(r.name, routineToDraftExercises(r.exercises), r.id);
   const [menuFor, setMenuFor] = useState<RoutineRow | null>(null);
   const [folderMenu, setFolderMenu] = useState<{ id: string; name: string } | null>(null);
   const [folderName, setFolderName] = useState<string | null>(null);
@@ -84,7 +82,7 @@ export default function TrainingScreen() {
 
       <ActiveWorkoutHero />
       {!draft && next && (
-        <HeroCard label="Als Nächstes" title={next.name} subtitle={routineFacts(next, lastUsed.get(next.id), now)} action="Routine starten" onPress={() => startRoutine(next)} />
+        <HeroCard label="Als Nächstes" title={next.name} subtitle={routineFacts(next, lastUsed.get(next.id), now)} action="Routine starten" onPress={() => void startRoutine(next.id)} />
       )}
       {!draft && (
         <Button title="Freies Workout starten" icon="play" variant={next ? 'secondary' : 'primary'} onPress={() => startWorkoutFrom(greetingName(), [])} />
@@ -147,7 +145,7 @@ export default function TrainingScreen() {
             )}
             {!collapsed[g.id ?? 'none'] &&
               g.items.map((r) => (
-                <RoutineCard key={r.id} r={r} names={summary(r)} facts={routineFacts(r, lastUsed.get(r.id), now)} onStart={() => startRoutine(r)} onMenu={() => setMenuFor(r)} />
+                <RoutineCard key={r.id} r={r} names={summary(r)} facts={routineFacts(r, lastUsed.get(r.id), now)} onStart={() => void startRoutine(r.id)} onMenu={() => setMenuFor(r)} />
               ))}
           </View>
         ),

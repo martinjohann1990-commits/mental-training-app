@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { ExerciseRow } from '@/db/schema';
 import { describeInterval } from '@/domain/interval';
 import { formatDuration, formatWeight, fromDisplayWeight, toDisplayWeight, type Unit } from '@/domain/units';
+import type { LiveRecord } from '@/domain/live-records';
 import type { Suggestion } from '@/domain/strength';
 import { type DraftExercise, type DraftSet, fieldsFor, SET_TYPES, type SetValues } from '@/domain/workout';
 import { formatDecimal } from '@/lib/number';
@@ -13,7 +14,8 @@ import { exerciseIcon } from '../icons';
 import { AppText, Button, Icon, type IconName } from '../ui';
 import { DurationCell, NumberCell, PickerCell } from './inputs';
 
-export type CardMode = 'workout' | 'routine';
+/** log = gespeichertes Workout nachträglich bearbeiten. */
+export type CardMode = 'workout' | 'routine' | 'log';
 
 type Props = {
   mode: CardMode;
@@ -23,6 +25,8 @@ type Props = {
   /** Werte vom letzten Mal, je Satz bereits zugeordnet. */
   previous?: (SetValues | null)[];
   suggestion?: Suggestion | null;
+  /** Sätze mit neuem Bestwert. */
+  records?: ReadonlyMap<string, LiveRecord>;
   canWarmup?: boolean;
   /** Feste Gewichtsstufen (KB/KH) → Gewichtsfeld öffnet Auswahl. */
   hasWeightOptions?: boolean;
@@ -144,6 +148,7 @@ export function ExerciseCard(props: Props) {
 
       {exercise.sets.map((s, i) => {
         const prev = previous?.[i];
+        const record = props.records?.has(s.key);
         const label = s.type === 'normal' ? String(++workingIndex) : SET_TYPES[s.type].short;
         const rowBg = s.completed ? c.successMuted : 'transparent';
         return (
@@ -250,10 +255,10 @@ export function ExerciseCard(props: Props) {
               <Pressable
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: s.completed }}
-                accessibilityLabel={`Satz ${i + 1} abhaken`}
+                accessibilityLabel={`Satz ${i + 1} abhaken${record ? ', neuer Rekord' : ''}`}
                 onPress={() => props.onToggleSet?.(s.key)}
-                style={[styles.colCheck, styles.check, { backgroundColor: s.completed ? c.success : c.surfaceAlt }]}>
-                <Icon name="check-bold" size={18} color={s.completed ? c.background : c.textMuted} />
+                style={[styles.colCheck, styles.check, { backgroundColor: record ? c.warning : s.completed ? c.success : c.surfaceAlt }]}>
+                <Icon name={record ? 'trophy' : 'check-bold'} size={18} color={s.completed ? c.background : c.textMuted} />
               </Pressable>
             )}
           </View>

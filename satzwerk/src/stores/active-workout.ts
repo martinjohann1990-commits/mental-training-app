@@ -13,6 +13,9 @@ type State = {
   /** Kurzer Hinweis, z. B. „Supersatz – weiter mit …“ (id ändert sich bei jedem neuen Hinweis). */
   hint: { id: number; text: string } | null;
   clearHint: () => void;
+  /** Ist der Workout-Bildschirm irgendwo im Navigationsstapel geöffnet? */
+  screenOpen: boolean;
+  setScreenOpen: (open: boolean) => void;
   hydrated: boolean;
   hydrate: () => Promise<void>;
   start: (init: { name: string; routineId?: string | null; exercises?: DraftExercise[] }) => void;
@@ -62,6 +65,8 @@ export const useActiveWorkout = create<State>((set, get) => {
     draft: null,
     hint: null,
     clearHint: () => set({ hint: null }),
+    screenOpen: false,
+    setScreenOpen: (screenOpen) => set({ screenOpen }),
     hydrated: false,
     hydrate: async () => {
       const saved = (await readSetting(STORAGE_KEY)) as WorkoutDraft | null;

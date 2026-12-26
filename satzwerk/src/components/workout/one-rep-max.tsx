@@ -27,6 +27,8 @@ export function suggestionReason(s: Suggestion, unit: Unit): string {
         : 'Schwerer geht mit deinem Equipment nicht – steigere die Wiederholungen.';
     case 'hold':
       return 'Letztes Mal war das Ziel knapp – Gewicht halten und alle Sätze schaffen.';
+    case 'swap':
+      return `${formatWeight(s.lastWeight, unit)} vom letzten Mal sind nicht in „Meine Gewichte“ – so ist es etwa gleich anstrengend.`;
     case 'e1rm':
       return 'Berechnet aus deinem geschätzten 1RM.';
   }
