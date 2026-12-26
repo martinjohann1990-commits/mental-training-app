@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { allExercisesQuery } from '@/db/repo/exercises';
 import { readSetting, writeSetting } from '@/db/repo/settings';
 import { type AIProfile, DEFAULT_AI_PROFILE, describeEquipment } from '@/domain/ai-plan';
-import { canPerform, dumbbellWeights } from '@/domain/equipment';
+import type { EquipmentRef } from '@/domain/catalog';
+import { canPerform } from '@/domain/equipment';
 import { useActiveEquipment } from '@/hooks/use-equipment';
 import { useEquipmentCatalog } from '@/hooks/use-equipment-catalog';
+import { useWeightRules } from '@/hooks/use-weight-rules';
 
 /** KI-Profil (gespeichert in den Einstellungen) und Equipment-Kontext für Prompts. */
 export function useAIContext() {
@@ -14,6 +16,7 @@ export function useAIContext() {
   const active = useActiveEquipment();
   const { label, items } = useEquipmentCatalog();
   const { data: exercises } = useLiveQuery(allExercisesQuery());
+  const ruleFor = useWeightRules();
 
   useEffect(() => {
     void readSetting('aiProfile').then((p) => setProfileState({ ...DEFAULT_AI_PROFILE, ...((p as Partial<AIProfile>) ?? {}) }));
@@ -39,14 +42,7 @@ export function useAIContext() {
   );
 
   /** Gewichtsstufen für eine Übung (zum Einrasten importierter Gewichte). */
-  const weightOptionsFor = (equipment: string[]): number[] | null => {
-    const custom = equipment.map((r) => items.find((i) => i.ref === r)).find((i) => i?.custom && i.weights.length);
-    if (custom) return custom.weights;
-    if (!active) return null;
-    if (equipment.includes('kettlebell')) return active.config.kettlebells;
-    if (equipment.includes('dumbbell') && !equipment.includes('barbell')) return dumbbellWeights(active.config.dumbbells);
-    return null;
-  };
+  const weightOptionsFor = (equipment: EquipmentRef[]): number[] | null => ruleFor(equipment).options;
 
   return { profile, setProfile, equipmentText, availableNames, exercises, weightOptionsFor, profileName: active?.name ?? '–' };
 }

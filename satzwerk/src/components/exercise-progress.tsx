@@ -2,18 +2,21 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import type { LoggingType } from '@/domain/catalog';
+import type { EquipmentRef, LoggingType } from '@/domain/catalog';
 import { exerciseSessions, type ExerciseSession, personalRecords, PR_LABELS, type PRKind } from '@/domain/stats';
+import { currentOneRepMax } from '@/domain/strength';
 import { formatDuration, formatNumber, formatVolume, formatWeight } from '@/domain/units';
 import { fieldsFor } from '@/domain/workout';
 import { useHistory } from '@/hooks/use-history';
+import { useWeightRules } from '@/hooks/use-weight-rules';
 import { formatPRValue } from '@/lib/format-pr';
 import { useSettings } from '@/stores/settings';
 import { spacing } from '@/theme/colors';
 
 import { LineChart, StatTile } from './charts';
-import { AppText, Card, Chip, ChipRow, Divider, SectionHeader } from './ui';
+import { AppText, Button, Card, Chip, ChipRow, Divider, SectionHeader } from './ui';
 import { formatSetValues } from './workout/exercise-card';
+import { OneRepMaxSheet } from './workout/one-rep-max';
 
 type Metric = { key: PRKind; label: string; pick: (s: ExerciseSession) => number | null };
 
@@ -38,7 +41,11 @@ function metricsFor(t: LoggingType): Metric[] {
 }
 
 /** Verlauf, Chart und Rekorde einer Übung. */
-export function ExerciseProgress({ exerciseId, loggingType }: { exerciseId: string; loggingType: LoggingType }) {
+export function ExerciseProgress({ exerciseId, loggingType, equipment }: { exerciseId: string; loggingType: LoggingType; equipment: EquipmentRef[] }) {
+  const rule = useWeightRules()(equipment);
+  const [oneRmOpen, setOneRmOpen] = useState(false);
+  const [now] = useState(() => Date.now());
+  const loadable = loggingType === 'weight_reps' || loggingType === 'reps_per_side';
   const history = useHistory();
   const unit = useSettings((s) => s.unit);
   const metrics = metricsFor(loggingType);
@@ -50,14 +57,23 @@ export function ExerciseProgress({ exerciseId, loggingType }: { exerciseId: stri
   const prs = useMemo(() => personalRecords(sessions), [sessions]);
 
   if (!history) return null;
+  const oneRm = loadable && (
+    <>
+      <Button title="1RM & Gewichtsempfehlungen" icon="trophy-outline" variant="secondary" onPress={() => setOneRmOpen(true)} />
+      <OneRepMaxSheet visible={oneRmOpen} onClose={() => setOneRmOpen(false)} title="1RM & Empfehlungen" oneRepMax={currentOneRepMax(history.sets, exerciseId, now)} rule={rule} unit={unit} />
+    </>
+  );
   if (sessions.length === 0) {
     return (
-      <Card>
-        <AppText variant="label" muted>
-          Verlauf & Rekorde
-        </AppText>
-        <AppText muted>Noch nicht trainiert. Nach dem ersten Workout siehst du hier Fortschritt und Bestwerte.</AppText>
-      </Card>
+      <View style={{ gap: spacing.md }}>
+        <Card>
+          <AppText variant="label" muted>
+            Verlauf & Rekorde
+          </AppText>
+          <AppText muted>Noch nicht trainiert. Nach dem ersten Workout siehst du hier Fortschritt und Bestwerte.</AppText>
+        </Card>
+        {oneRm}
+      </View>
     );
   }
 
@@ -91,6 +107,8 @@ export function ExerciseProgress({ exerciseId, loggingType }: { exerciseId: stri
           />
         )}
       </Card>
+
+      {oneRm}
 
       {relevantPRs.length > 0 && (
         <>

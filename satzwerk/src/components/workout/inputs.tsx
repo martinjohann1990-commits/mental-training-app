@@ -132,9 +132,9 @@ export function PickerCell({
 
 const styles = StyleSheet.create({
   cell: {
-    flex: 1,
+    alignSelf: 'stretch',
     minWidth: 0,
-    height: 38,
+    height: 40,
     borderRadius: radius.sm,
     textAlign: 'center',
     fontSize: 16,

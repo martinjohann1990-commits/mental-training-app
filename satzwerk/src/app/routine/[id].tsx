@@ -1,19 +1,21 @@
-import { FormScrollView, KeyboardScreen } from '@/components/form-scroll';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
+import { FormScrollView, KeyboardScreen } from '@/components/form-scroll';
 import { ExerciseListEditor } from '@/components/workout/exercise-list-editor';
 import { AppText, Button, Chip, ChipRow, EmptyState, SectionHeader, TextField } from '@/components/ui';
 import { allFoldersQuery, allRoutinesQuery, createRoutine, deleteRoutine, updateRoutine } from '@/db/repo/routines';
 import type { RoutineRow } from '@/db/schema';
 import { draftToRoutineExercises, routineToDraftExercises } from '@/domain/routine';
 import type { DraftExercise } from '@/domain/workout';
+import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { confirmAction, notify } from '@/lib/confirm';
 import { goBack } from '@/lib/navigation';
 import { startWorkoutFrom } from '@/lib/start-workout';
-import { spacing } from '@/theme/colors';
+import { showSnack } from '@/stores/snackbar';
+import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
 export default function RoutineScreen() {
@@ -34,10 +36,10 @@ function RoutineForm({ routine, initialFolderId }: { routine: RoutineRow | null;
   const [notes, setNotes] = useState(routine?.notes ?? '');
   const [folderId, setFolderId] = useState<string | null>(routine?.folderId ?? initialFolderId);
   const [exercises, setExercises] = useState<DraftExercise[]>(() => routineToDraftExercises(routine?.exercises ?? []));
-  const [dirty, setDirty] = useState(!routine);
+  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
   const c = useColors();
+  const leave = useUnsavedGuard(dirty);
 
   const change = (fn: (l: DraftExercise[]) => DraftExercise[]) => {
     setExercises(fn);
@@ -55,11 +57,12 @@ function RoutineForm({ routine, initialFolderId }: { routine: RoutineRow | null;
       if (routine) {
         await updateRoutine(routine.id, input);
         setDirty(false);
-        setSavedAt(Date.now());
+        showSnack('Routine gespeichert');
         return routine.id;
       }
       const newId = await createRoutine(input);
-      router.replace({ pathname: '/routine/[id]', params: { id: newId } });
+      showSnack('Routine gespeichert');
+      leave(() => router.replace({ pathname: '/routine/[id]', params: { id: newId } }));
       return newId;
     } finally {
       setSaving(false);
@@ -68,7 +71,21 @@ function RoutineForm({ routine, initialFolderId }: { routine: RoutineRow | null;
 
   return (
     <KeyboardScreen>
-      <Stack.Screen options={{ title: routine ? 'Routine' : 'Neue Routine' }} />
+      <Stack.Screen
+        options={{
+          title: routine ? 'Routine' : 'Neue Routine',
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Routine speichern"
+              disabled={saving}
+              onPress={() => void save()}
+              style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.md, marginRight: 8, backgroundColor: dirty || !routine ? c.accent : c.surfaceAlt, opacity: pressed || saving ? 0.6 : 1 })}>
+              <AppText style={{ fontWeight: '800', color: dirty || !routine ? c.onAccent : c.textMuted }}>{saving ? '…' : dirty || !routine ? 'Speichern' : 'Gespeichert'}</AppText>
+            </Pressable>
+          ),
+        }}
+      />
       <FormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 64 }}>
         <TextField
           label="Name"
@@ -102,22 +119,15 @@ function RoutineForm({ routine, initialFolderId }: { routine: RoutineRow | null;
 
         <SectionHeader>Übungen</SectionHeader>
         <AppText variant="caption" muted>
-          Werte sind Vorgaben – beim Workout werden sie vorausgefüllt. Satznummer antippen = Satztyp ändern, ✕ = Satz entfernen, ⋮ = Übungsoptionen.
+          Diese Werte sind beim Workout vorausgefüllt.
         </AppText>
         <ExerciseListEditor mode="routine" exercises={exercises} onChange={change} />
 
         <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
-          <Button title={saving ? 'Speichern …' : 'Routine speichern'} icon="content-save-outline" disabled={saving} onPress={() => void save()} />
-          {savedAt && !dirty && (
-            <AppText variant="caption" style={{ color: c.success, textAlign: 'center' }}>
-              ✓ Gespeichert
-            </AppText>
-          )}
           {routine && (
             <Button
               title="Workout starten"
               icon="play"
-              variant="secondary"
               disabled={exercises.length === 0}
               onPress={async () => {
                 const rid = dirty ? await save() : routine.id;
@@ -133,7 +143,7 @@ function RoutineForm({ routine, initialFolderId }: { routine: RoutineRow | null;
               onPress={() =>
                 confirmAction('Routine löschen?', `„${routine.name}“ wird gelöscht. Bisherige Workouts bleiben erhalten.`, 'Löschen', async () => {
                   await deleteRoutine(routine.id);
-                  goBack('/');
+                  leave(() => goBack('/'));
                 })
               }
             />

@@ -6,16 +6,19 @@ import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { FormScrollView, KeyboardScreen } from '@/components/form-scroll';
 import { EQUIPMENT_ICONS } from '@/components/icons';
 import { Sheet } from '@/components/sheet';
-import { AppText, Button, Card, Chip, ChipRow, Divider, EmptyState, Icon, SectionHeader, TextField, ToggleRow } from '@/components/ui';
+import { AppText, Button, Card, Divider, EmptyState, Icon, SectionHeader, TextField, ToggleRow } from '@/components/ui';
+import { DumbbellStock, KettlebellStock } from '@/components/weight-stock';
 import { createCustomEquipment, customEquipmentQuery, deleteCustomEquipment, parseWeightList, updateCustomEquipment } from '@/db/repo/custom-equipment';
 import { allProfilesQuery, deleteProfile, saveProfile } from '@/db/repo/equipment';
 import type { EquipmentProfileRow } from '@/db/schema';
-import { EQUIPMENT, EQUIPMENT_KEYS, type EquipmentRef, KETTLEBELL_STEPS } from '@/domain/catalog';
-import { dumbbellWeights, type EquipmentConfig, normalizeKettlebells, parseEquipmentConfig } from '@/domain/equipment';
+import { EQUIPMENT, EQUIPMENT_KEYS, type EquipmentRef } from '@/domain/catalog';
+import { type EquipmentConfig, parseEquipmentConfig } from '@/domain/equipment';
+import { useUnsavedGuard } from '@/hooks/use-unsaved-guard';
 import { formatDecimal, parseDecimal } from '@/lib/number';
 import { confirmAction } from '@/lib/confirm';
 import { goBack } from '@/lib/navigation';
 import { useSettings } from '@/stores/settings';
+import { showSnack } from '@/stores/snackbar';
 import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
@@ -123,7 +126,7 @@ function ProfileForm({
   const toggleEquipment = (e: EquipmentRef, on: boolean) =>
     update({ available: on ? [...cfg.available, e] : cfg.available.filter((x) => x !== e) });
 
-  const dbWeights = dumbbellWeights(cfg.dumbbells);
+  const leave = useUnsavedGuard(dirty);
   const isActive = profile.id === activeProfileId;
 
   return (
@@ -200,49 +203,14 @@ function ProfileForm({
       {has('kettlebell') && (
         <>
           <SectionHeader>Kettlebells</SectionHeader>
-          <Card>
-            <AppText variant="caption" muted>
-              Welche Gewichte besitzt du / stehen zur Verfügung?
-            </AppText>
-            <ChipRow>
-              {KETTLEBELL_STEPS.map((w) => (
-                <Chip
-                  key={w}
-                  label={`${w} kg`}
-                  selected={cfg.kettlebells.includes(w)}
-                  onPress={() =>
-                    update({
-                      kettlebells: normalizeKettlebells(
-                        cfg.kettlebells.includes(w) ? cfg.kettlebells.filter((x) => x !== w) : [...cfg.kettlebells, w],
-                      ),
-                    })
-                  }
-                />
-              ))}
-            </ChipRow>
-          </Card>
+          <KettlebellStock weights={cfg.kettlebells} onChange={(kettlebells) => update({ kettlebells })} />
         </>
       )}
 
       {has('dumbbell') && (
         <>
           <SectionHeader>Kurzhanteln</SectionHeader>
-          <Card>
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <NumberField label="Von" value={cfg.dumbbells.min} onChange={(min) => update({ dumbbells: { ...cfg.dumbbells, min } })} />
-              <NumberField label="Bis" value={cfg.dumbbells.max} onChange={(max) => update({ dumbbells: { ...cfg.dumbbells, max } })} />
-              <NumberField
-                label="Schritt"
-                value={cfg.dumbbells.step}
-                onChange={(step) => step > 0 && update({ dumbbells: { ...cfg.dumbbells, step } })}
-              />
-            </View>
-            <AppText variant="caption" muted>
-              {dbWeights.length > 0
-                ? `${dbWeights.length} Gewichte: ${dbWeights.map(formatDecimal).join(' · ')} kg`
-                : 'Ungültiger Bereich'}
-            </AppText>
-          </Card>
+          <DumbbellStock value={cfg.dumbbells} onChange={(dumbbells) => update({ dumbbells })} />
         </>
       )}
 
@@ -292,11 +260,10 @@ function ProfileForm({
         <Button
           title="Speichern"
           icon="check"
-          disabled={!dirty}
           onPress={async () => {
             await saveProfile(profile.id, name, cfg);
-            setDirty(false);
-            goBack('/settings/equipment');
+            showSnack('Profil gespeichert');
+            leave(() => goBack('/settings/equipment'));
           }}
         />
         {!isActive && <Button title="Als aktives Profil verwenden" icon="check-circle-outline" variant="secondary" onPress={() => setActiveProfileId(profile.id)} />}
@@ -309,7 +276,7 @@ function ProfileForm({
               confirmDelete(profile.name, async () => {
                 if (isActive && otherIds[0]) setActiveProfileId(otherIds[0]);
                 await deleteProfile(profile.id);
-                goBack('/settings/equipment');
+                leave(() => goBack('/settings/equipment'));
               })
             }
           />

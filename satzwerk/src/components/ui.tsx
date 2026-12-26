@@ -26,7 +26,7 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
 
 type Variant = 'title' | 'heading' | 'body' | 'label' | 'caption';
 const textStyles = StyleSheet.create({
-  title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  title: { fontSize: 26, lineHeight: 32, fontWeight: '800', letterSpacing: -0.5 },
   heading: { fontSize: 18, fontWeight: '700' },
   body: { fontSize: 16, lineHeight: 22 },
   label: { fontSize: 14, fontWeight: '600' },
@@ -53,7 +53,7 @@ export function Card({ style, ...rest }: ViewProps) {
   const c = useColors();
   return (
     <View
-      style={[{ backgroundColor: c.surface, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm }, style]}
+      style={[{ backgroundColor: c.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, padding: spacing.lg, gap: spacing.sm }, style]}
       {...rest}
     />
   );
@@ -88,6 +88,7 @@ export function Button({ title, icon, variant = 'primary', small, disabled, styl
       style={(state) => [
         styles.button,
         small && styles.buttonSmall,
+        small && variant === 'ghost' && { paddingHorizontal: spacing.sm },
         { backgroundColor: bg, opacity: disabled ? 0.4 : state.pressed ? 0.75 : 1 },
         variant === 'danger' && { borderWidth: 1, borderColor: c.danger },
         typeof style === 'function' ? style(state) : style,
@@ -184,7 +185,7 @@ export function ListRow({
         accessibilityRole={onPress ? 'button' : undefined}
         style={({ pressed }) => [styles.row, { flex: 1, opacity: pressed ? 0.6 : 1 }]}>
         {icon && (
-          <View style={[styles.rowIcon, { backgroundColor: c.surfaceAlt }]}>
+          <View style={[styles.rowIcon, { backgroundColor: c.accentMuted }]}>
             <Icon name={icon} size={20} color={c.accent} />
           </View>
         )}
@@ -299,6 +300,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   button: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -307,7 +309,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
   },
-  buttonSmall: { paddingVertical: 8, paddingHorizontal: spacing.md },
+  buttonSmall: { minHeight: 38, paddingVertical: 8, paddingHorizontal: spacing.md },
   buttonText: { fontSize: 16, fontWeight: '700' },
   chip: {
     flexDirection: 'row',

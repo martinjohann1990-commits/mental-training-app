@@ -632,7 +632,13 @@ export function describeEquipment(
   const lines: string[] = [];
   const has = (r: EquipmentRef) => cfg.available.includes(r);
   if (has('kettlebell')) lines.push(`- Kettlebells: ${cfg.kettlebells.length ? `${cfg.kettlebells.map(kg).join(', ')} kg` : 'Gewichte unbekannt'}`);
-  if (has('dumbbell')) lines.push(`- Kurzhanteln: ${kg(cfg.dumbbells.min)}–${kg(cfg.dumbbells.max)} kg in ${kg(cfg.dumbbells.step)}-kg-Schritten`);
+  if (has('dumbbell')) {
+    lines.push(
+      cfg.dumbbells.weights
+        ? `- Kurzhanteln: ${cfg.dumbbells.weights.length ? `${cfg.dumbbells.weights.map(kg).join(', ')} kg` : 'Gewichte unbekannt'}`
+        : `- Kurzhanteln: ${kg(cfg.dumbbells.min)}–${kg(cfg.dumbbells.max)} kg in ${kg(cfg.dumbbells.step)}-kg-Schritten`,
+    );
+  }
   if (has('barbell')) {
     const plates = cfg.barbell.plates.filter((p) => p.pairs > 0).map((p) => `${p.pairs * 2}×${kg(p.weight)}`).join(', ');
     lines.push(`- Langhantel (${kg(cfg.barbell.barWeight)} kg)${plates ? ` mit Scheiben ${plates} kg` : ''}`);

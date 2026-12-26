@@ -1,9 +1,9 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, isNotNull, max } from 'drizzle-orm';
 
 import { newId } from '@/lib/id';
 
 import { db } from '../client';
-import { type RoutineExercise, routineFolders, routines } from '../schema';
+import { type RoutineExercise, routineFolders, routines, workouts } from '../schema';
 
 export const allRoutinesQuery = () => db.select().from(routines).orderBy(asc(routines.sort), asc(routines.createdAt));
 export const allFoldersQuery = () => db.select().from(routineFolders).orderBy(asc(routineFolders.sort), asc(routineFolders.createdAt));
@@ -45,6 +45,15 @@ export async function updateRoutine(id: string, input: RoutineInput): Promise<vo
     })
     .where(eq(routines.id, id));
 }
+
+/** Nur die Übungen einer Routine überschreiben (Name, Ordner und Notizen bleiben). */
+export async function updateRoutineExercises(id: string, exercises: RoutineExercise[]): Promise<void> {
+  await db.update(routines).set({ exercises, updatedAt: new Date() }).where(eq(routines.id, id));
+}
+
+/** Wann wurde jede Routine zuletzt trainiert? */
+export const lastRoutineUseQuery = () =>
+  db.select({ routineId: workouts.routineId, lastAt: max(workouts.startedAt) }).from(workouts).where(isNotNull(workouts.routineId)).groupBy(workouts.routineId);
 
 export async function getRoutine(id: string) {
   const [r] = await db.select().from(routines).where(eq(routines.id, id));

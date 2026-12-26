@@ -1,11 +1,11 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, desc, eq, max } from 'drizzle-orm';
 
 import type { EquipmentRef, LoggingType, Muscle } from '@/domain/catalog';
 import { newId } from '@/lib/id';
 import { deletePhotoFile } from '@/lib/photo-storage';
 
 import { db } from '../client';
-import { exercises } from '../schema';
+import { exercises, workoutExercises, workouts } from '../schema';
 
 export type ExerciseInput = {
   name: string;
@@ -71,3 +71,13 @@ export async function setExerciseMedia(id: string, mediaUri: string | null): Pro
   await db.update(exercises).set({ mediaUri, updatedAt: new Date() }).where(eq(exercises.id, id));
   if (ex?.mediaUri && ex.mediaUri !== mediaUri) deletePhotoFile(ex.mediaUri);
 }
+
+/** Zuletzt trainierte Übungen (neueste zuerst). */
+export const recentExerciseIdsQuery = (limit = 8) =>
+  db
+    .select({ id: workoutExercises.exerciseId, lastAt: max(workouts.startedAt) })
+    .from(workoutExercises)
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .groupBy(workoutExercises.exerciseId)
+    .orderBy(desc(max(workouts.startedAt)))
+    .limit(limit);

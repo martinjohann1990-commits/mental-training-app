@@ -51,6 +51,15 @@ Workout-Tracker für Android (Expo / React Native). Spezifikation: [`../SPEC.md`
 - Wiederherstellen: Datei wählen → Prüfung (Format, App-Version, Tabellen) → Vorschau → alles in einer Transaktion ersetzen → Erinnerungen neu planen → App-Neustart
 - Erinnerung auf dem Training-Tab, wenn das letzte Backup fehlt oder älter als 14 Tage ist („Später“ = 3 Tage Ruhe)
 
+## Überarbeitung nach Phase 7
+
+- **Übungen ändern** (Routine und Workout): ⇄ auf der Karte ersetzt eine Übung (ähnliche zuerst, abgehakte Sätze bleiben erhalten), „Ordnen“ sortiert per Ziehen, Pausenzeit direkt antippen, Löschen lässt sich rückgängig machen. Auswahl mit Muskel-/Equipment-Filter und zuletzt trainierten Übungen.
+- **Routine überschreiben:** Weicht das Workout von der Routine ab, fragt die App beim Speichern (überschreiben / so lassen / als neue Routine). Haben sich nur Gewichte/Wdh. geändert, gibt es stattdessen einen Schalter. Nicht abgehakte Sätze zählen nicht als Änderung. Logik: `src/domain/routine-diff.ts`.
+- **1RM & Empfehlungen:** geschätztes 1RM (Epley, bester Satz der letzten 90 Tage), Vorschlag fürs nächste Training, Gewichte je Wiederholungszahl, 1RM-Test, Aufwärmsätze – immer auf vorhandene Gewichte gerundet. Logik: `src/domain/strength.ts`.
+- **Meine Gewichte** (Einstellungen): Kettlebells und Kurzhanteln einzeln auswählen, eigene Stufen ergänzen, gilt pro Equipment-Profil.
+- **Startseite:** Wochenübersicht mit Serie, „Als Nächstes“ (Routinen reihum im zuletzt genutzten Ordner), geschätzte Dauer.
+- Warnung bei ungespeicherten Änderungen, Standard-Pausenzeit, „Vorher“ getrennt nach Aufwärm- und Arbeitssätzen.
+
 ## APK / Updates
 - APK-Builds über EAS (`eas.json`, Profil `preview`), Projekt: https://expo.dev/accounts/martinjo90/projects/satzwerk
 - Updates ohne Neuinstallation über EAS Update (Kanal `preview`), solange keine neuen nativen Module dazukommen

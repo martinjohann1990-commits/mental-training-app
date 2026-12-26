@@ -13,12 +13,18 @@ type SettingsState = {
   activeProfileId: string;
   appLock: AppLockMode;
   restSound: boolean;
+  /** Pause (Sekunden) für neu hinzugefügte Übungen. */
+  defaultRest: number;
+  /** Letzte Wahl: neue Gewichte/Wdh. nach dem Workout in die Routine übernehmen. */
+  updateRoutineValues: boolean;
   load: () => Promise<void>;
   setUnit: (unit: Unit) => void;
   setTheme: (theme: ThemePreference) => void;
   setActiveProfileId: (id: string) => void;
   setAppLock: (mode: AppLockMode) => void;
   setRestSound: (on: boolean) => void;
+  setDefaultRest: (seconds: number) => void;
+  setUpdateRoutineValues: (on: boolean) => void;
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -31,6 +37,8 @@ export const useSettings = create<SettingsState>((set) => ({
   activeProfileId: 'home',
   appLock: 'photos',
   restSound: true,
+  defaultRest: 90,
+  updateRoutineValues: false,
   load: async () => {
     const s = await readAllSettings();
     set({
@@ -40,6 +48,8 @@ export const useSettings = create<SettingsState>((set) => ({
       activeProfileId: typeof s.activeProfileId === 'string' ? s.activeProfileId : 'home',
       appLock: pick(s.appLock, ['off', 'photos', 'app'] as const, 'photos'),
       restSound: s.restSound !== false,
+      defaultRest: typeof s.defaultRest === 'number' && s.defaultRest >= 0 ? s.defaultRest : 90,
+      updateRoutineValues: s.updateRoutineValues === true,
     });
   },
   setUnit: (unit) => {
@@ -61,5 +71,13 @@ export const useSettings = create<SettingsState>((set) => ({
   setRestSound: (restSound) => {
     set({ restSound });
     void writeSetting('restSound', restSound);
+  },
+  setDefaultRest: (defaultRest) => {
+    set({ defaultRest });
+    void writeSetting('defaultRest', defaultRest);
+  },
+  setUpdateRoutineValues: (updateRoutineValues) => {
+    set({ updateRoutineValues });
+    void writeSetting('updateRoutineValues', updateRoutineValues);
   },
 }));

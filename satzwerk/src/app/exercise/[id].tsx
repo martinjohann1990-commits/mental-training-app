@@ -115,7 +115,7 @@ export default function ExerciseDetailScreen() {
 
       <ExerciseMedia exerciseId={ex.id} mediaUri={ex.mediaUri} />
 
-      <ExerciseProgress exerciseId={ex.id} loggingType={ex.loggingType} />
+      <ExerciseProgress exerciseId={ex.id} loggingType={ex.loggingType} equipment={ex.equipment} />
 
       {ex.isCustom && (
         <View style={{ gap: spacing.sm, marginTop: spacing.md }}>

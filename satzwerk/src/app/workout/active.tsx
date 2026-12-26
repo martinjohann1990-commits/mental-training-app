@@ -1,20 +1,22 @@
-import { FormScrollView, KeyboardScreen } from '@/components/form-scroll';
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FormScrollView, KeyboardScreen } from '@/components/form-scroll';
 import { ExerciseListEditor } from '@/components/workout/exercise-list-editor';
 import { RestBar, useNow } from '@/components/workout/rest-bar';
 import { AppText, Button, EmptyState, TextField } from '@/components/ui';
-import { previousSetsFor } from '@/db/repo/workouts';
-import { formatDuration } from '@/domain/units';
-import type { SetValues } from '@/domain/workout';
+import { type PreviousSet, previousSetsFor } from '@/db/repo/workouts';
+import { alignPrevious } from '@/domain/draft-ops';
+import { formatDuration, formatVolume } from '@/domain/units';
 import { workoutSummary } from '@/domain/workout';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
 import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
 import { confirmAction, notify } from '@/lib/confirm';
+import { tapFeedback } from '@/lib/rest-alerts';
 import { useActiveWorkout } from '@/stores/active-workout';
+import { useSettings } from '@/stores/settings';
 import { spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
@@ -50,7 +52,8 @@ export default function ActiveWorkoutScreen() {
   const map = useExerciseMap();
   const store = useActiveWorkout();
   const draft = store.draft;
-  const [previous, setPrevious] = useState<Record<string, SetValues[]>>({});
+  const unit = useSettings((s) => s.unit);
+  const [previous, setPrevious] = useState<Record<string, PreviousSet[]>>({});
 
   const exerciseIds = useMemo(() => (draft?.exercises ?? []).map((e) => e.exerciseId).sort().join(','), [draft?.exercises]);
   useEffect(() => {
@@ -75,6 +78,7 @@ export default function ActiveWorkoutScreen() {
   }
 
   const summary = workoutSummary(draft);
+  const totalSets = draft.exercises.reduce((n, e) => n + e.sets.length, 0);
 
   /** Name der Übung, mit der es nach der Pause weitergeht (für die Benachrichtigung). */
   const nextExerciseName = (exKey: string, setKey: string) => {
@@ -114,16 +118,24 @@ export default function ActiveWorkoutScreen() {
           ),
         }}
       />
-      <FormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 140 }}>
-        <TextField value={draft.name} onChangeText={store.rename} accessibilityLabel="Name des Workouts" style={{ fontWeight: '700', fontSize: 18 }} />
-        <View style={{ flexDirection: 'row', gap: spacing.lg }}>
-          <AppText muted>{summary.sets} Sätze</AppText>
-          <AppText muted>{Math.round(summary.volume)} kg Volumen</AppText>
+      <View
+        accessible
+        accessibilityLabel={`${summary.sets} von ${totalSets} Sätzen geschafft`}
+        style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <AppText variant="caption" muted>
+            {summary.sets} / {totalSets} Sätze
+          </AppText>
+          <AppText variant="caption" muted>
+            {formatVolume(summary.volume, unit)}
+          </AppText>
         </View>
-        <AppText variant="caption" muted>
-          Tipp: Satznummer antippen = Satztyp · lange drücken = RPE & Notiz · ✕ = Satz löschen
-        </AppText>
-
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: c.surfaceAlt, overflow: 'hidden' }}>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: c.success, width: `${totalSets ? (summary.sets / totalSets) * 100 : 0}%` }} />
+        </View>
+      </View>
+      <FormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: 140 }}>
+        <TextField value={draft.name} onChangeText={store.rename} accessibilityLabel="Name des Workouts" style={{ fontWeight: '700', fontSize: 18 }} />
         <ExerciseListEditor
           mode="workout"
           exercises={draft.exercises}
@@ -134,9 +146,11 @@ export default function ActiveWorkoutScreen() {
             if (!ex) return;
             const info = map.get(ex.exerciseId);
             const idx = ex.sets.findIndex((s) => s.key === setKey);
-            const fallback = previous[ex.exerciseId]?.[idx] ?? null;
+            const fallback = alignPrevious(ex.sets, previous[ex.exerciseId])[idx] ?? null;
             const ok = store.toggleSet(exKey, setKey, info?.loggingType ?? 'weight_reps', fallback, nextExerciseName(exKey, setKey));
-            if (!ok) notify('Satz leer', 'Trage zuerst Wiederholungen bzw. Zeit ein.');
+            if (!ok) return notify('Satz leer', 'Trage zuerst Wiederholungen bzw. Zeit ein.');
+            Keyboard.dismiss();
+            tapFeedback();
           }}
           onIntervalResult={(exKey, config, reps) => store.applyInterval(exKey, config, reps)}
         />

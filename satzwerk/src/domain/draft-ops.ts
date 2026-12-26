@@ -14,6 +14,7 @@ import {
   normalizeGroups,
   type SetValues,
 } from './workout';
+import type { PlannedSet } from './strength';
 
 export type ExerciseList = DraftExercise[];
 
@@ -39,7 +40,126 @@ export function moveExercise(list: ExerciseList, exKey: string, delta: -1 | 1): 
   if (i < 0 || j < 0 || j >= list.length) return list;
   const copy = [...list];
   [copy[i], copy[j]] = [copy[j], copy[i]];
-  return normalizeGroups(copy);
+  return regroupByAdjacency(copy);
+}
+
+/**
+ * Supersätze bestehen aus aufeinanderfolgenden Übungen: Nach dem Umsortieren
+ * bekommt jeder zusammenhängende Abschnitt seine eigene Gruppe.
+ */
+function regroupByAdjacency(list: ExerciseList): ExerciseList {
+  let g = 0;
+  return normalizeGroups(
+    list.map((e, i) => {
+      if (e.supersetGroup === null) return e;
+      if (i === 0 || list[i - 1].supersetGroup !== e.supersetGroup) g += 1;
+      return { ...e, supersetGroup: g };
+    }),
+  );
+}
+
+/** Verschiebt eine Übung an eine beliebige Position (Drag & Drop). */
+export function moveExerciseTo(list: ExerciseList, exKey: string, to: number): ExerciseList {
+  const from = list.findIndex((e) => e.key === exKey);
+  if (from < 0 || from === to || to < 0 || to >= list.length) return list;
+  const copy = [...list];
+  const [item] = copy.splice(from, 1);
+  copy.splice(to, 0, item);
+  return regroupByAdjacency(copy);
+}
+
+/**
+ * Tauscht eine Übung aus; Satzanzahl, Satztypen, Wdh., Pause und Supersatz bleiben, das Gewicht wird geleert.
+ * Bereits abgehakte Sätze gehören zur alten Übung: Sie bleibt damit stehen, die neue
+ * Übung folgt direkt danach mit den offenen Sätzen.
+ */
+export function replaceExercise(list: ExerciseList, exKey: string, newExerciseId: string): ExerciseList {
+  return list.flatMap((e) => {
+    if (e.key !== exKey || e.exerciseId === newExerciseId) return [e];
+    const done = e.sets.filter((s) => s.completed);
+    const open = e.sets.filter((s) => !s.completed).map((s) => ({ ...s, weight: null, rpe: null, note: '' }));
+    const fresh: DraftExercise = { ...e, key: newKey(), exerciseId: newExerciseId, note: '', sets: open.length ? open : [emptySet()] };
+    return done.length ? [{ ...e, sets: done }, fresh] : [fresh];
+  });
+}
+
+/** Rückgängig: gelöschte Übung samt früherer Supersatz-Zuordnung wieder einsetzen. */
+export function restoreExercise(list: ExerciseList, before: ExerciseList, exKey: string): ExerciseList {
+  const index = before.findIndex((e) => e.key === exKey);
+  if (index < 0 || list.some((e) => e.key === exKey)) return list;
+  const copy = [...list];
+  copy.splice(Math.min(index, copy.length), 0, before[index]);
+  const groups = new Map(before.map((e) => [e.key, e.supersetGroup]));
+  return regroupByAdjacency(copy.map((e) => (groups.has(e.key) ? { ...e, supersetGroup: groups.get(e.key)! } : e)));
+}
+
+/** Rückgängig: gelöschten Satz an alter Stelle wieder einsetzen. */
+export function insertSet(list: ExerciseList, exKey: string, index: number, set: DraftSet): ExerciseList {
+  return mapExercise(list, exKey, (e) => {
+    if (e.sets.some((s) => s.key === set.key)) return e;
+    const sets = [...e.sets];
+    sets.splice(Math.min(index, sets.length), 0, set);
+    return { ...e, sets };
+  });
+}
+
+/** Ersetzt offene Aufwärmsätze durch den Vorschlag (abgehakte bleiben). */
+export function setWarmups(list: ExerciseList, exKey: string, plan: PlannedSet[]): ExerciseList {
+  return mapExercise(list, exKey, (e) => {
+    const done = e.sets.filter((s) => s.type === 'warmup' && s.completed);
+    const rest = e.sets.filter((s) => s.type !== 'warmup');
+    return { ...e, sets: [...done, ...plan.map((p) => ({ ...emptySet('warmup'), weight: p.weight, reps: p.reps })), ...rest] };
+  });
+}
+
+/** Trägt Gewicht (und Wdh.) in alle offenen Arbeitssätze ein. */
+export function fillOpenSets(list: ExerciseList, exKey: string, values: { weight: number; reps: number }, perSide: boolean): ExerciseList {
+  return mapExercise(list, exKey, (e) => ({
+    ...e,
+    sets: e.sets.map((s) =>
+      s.completed || s.type === 'warmup' ? s : { ...s, weight: values.weight, reps: values.reps, repsRight: perSide ? values.reps : s.repsRight },
+    ),
+  }));
+}
+
+/** Ersetzt alle offenen Sätze durch einen geplanten Ablauf (z. B. 1RM-Test). */
+export function replaceOpenSets(list: ExerciseList, exKey: string, plan: (PlannedSet & { attempt: boolean })[], perSide: boolean): ExerciseList {
+  return mapExercise(list, exKey, (e) => ({
+    ...e,
+    sets: [
+      ...e.sets.filter((s) => s.completed),
+      ...plan.map((p) => ({ ...emptySet(p.attempt ? 'normal' : 'warmup'), weight: p.weight, reps: p.reps, repsRight: perSide ? p.reps : null })),
+    ],
+  }));
+}
+
+/**
+ * Setzt das Gewicht eines Satzes. Mit `following` ziehen spätere offene Sätze mit,
+ * die leer sind oder dasselbe Gewicht hatten – bewusst andere Sätze (Pyramide) bleiben.
+ */
+export function setWeight(list: ExerciseList, exKey: string, setKey: string, weight: number | null, following: boolean): ExerciseList {
+  return mapExercise(list, exKey, (e) => {
+    const at = e.sets.findIndex((s) => s.key === setKey);
+    if (at < 0) return e;
+    const old = e.sets[at];
+    return {
+      ...e,
+      sets: e.sets.map((s, i) => {
+        if (i === at) return { ...s, weight };
+        const follows = following && i > at && !s.completed && s.type === old.type && (s.weight === null || s.weight === old.weight);
+        return follows ? { ...s, weight } : s;
+      }),
+    };
+  });
+}
+
+/** „Vorher“-Werte je Satz: n-ter Aufwärmsatz ↔ n-ter Aufwärmsatz, n-ter Arbeitssatz ↔ n-ter Arbeitssatz. */
+export function alignPrevious<P extends { type: DraftSet['type'] }>(sets: Pick<DraftSet, 'type'>[], previous: P[] | undefined): (P | null)[] {
+  const warm = previous?.filter((p) => p.type === 'warmup') ?? [];
+  const work = previous?.filter((p) => p.type !== 'warmup') ?? [];
+  let w = 0;
+  let n = 0;
+  return sets.map((s) => (s.type === 'warmup' ? warm[w++] : work[n++]) ?? null);
 }
 
 export function patchExercise(

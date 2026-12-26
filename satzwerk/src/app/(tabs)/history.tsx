@@ -28,7 +28,7 @@ function WorkoutRow({ w }: { w: WorkoutListItem }) {
       title={`${w.name}${w.rating ? ` ${FEELINGS[w.rating - 1]}` : ''}`}
       subtitle={`${w.startedAt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${formatDuration(
         (w.endedAt.getTime() - w.startedAt.getTime()) / 1000,
-      )} · ${w.setCount} Sätze · ${formatVolume(w.volume, unit)}`}
+      )} · ${w.setCount} ${w.setCount === 1 ? 'Satz' : 'Sätze'}${w.volume > 0 ? ` · ${formatVolume(w.volume, unit)}` : ''}`}
       onPress={() => router.push({ pathname: '/workout/[id]', params: { id: w.id } })}
     />
   );

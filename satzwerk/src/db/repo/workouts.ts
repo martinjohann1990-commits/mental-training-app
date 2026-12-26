@@ -1,11 +1,11 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 
-import type { DraftExercise, SetValues, WorkoutDraft } from '@/domain/workout';
+import type { DraftExercise, SetType, SetValues, WorkoutDraft } from '@/domain/workout';
 import { newKey, pruneDraft } from '@/domain/workout';
 import { newId } from '@/lib/id';
 
 import { db } from '../client';
-import { workoutExercises, workouts, workoutSets, type WorkoutRow } from '../schema';
+import { routines, workoutExercises, workouts, workoutSets, type WorkoutRow } from '../schema';
 
 export type WorkoutMeta = { name: string; notes: string; rating: number | null; energy: number | null };
 
@@ -14,10 +14,12 @@ export async function saveWorkout(draft: WorkoutDraft, meta: WorkoutMeta, endedA
   const pruned = pruneDraft(draft);
   const id = newId('wo_');
   await db.transaction(async (tx) => {
+    // Die Routine kann während des Workouts gelöscht worden sein – dann ohne Verweis speichern.
+    const [routine] = draft.routineId ? await tx.select({ id: routines.id }).from(routines).where(eq(routines.id, draft.routineId)) : [];
     await tx.insert(workouts).values({
       id,
       name: meta.name.trim() || draft.name || 'Workout',
-      routineId: draft.routineId,
+      routineId: routine?.id ?? null,
       startedAt: new Date(draft.startedAt),
       endedAt: new Date(endedAt),
       notes: meta.notes.trim(),
@@ -163,7 +165,9 @@ export async function deleteWorkout(id: string): Promise<void> {
  * Sätze vom jeweils letzten Workout pro Übung („Vorher“-Spalte).
  * Liefert Map exerciseId → Arbeitssätze in Reihenfolge.
  */
-export async function previousSetsFor(exerciseIds: string[], excludeWorkoutId?: string): Promise<Record<string, SetValues[]>> {
+export type PreviousSet = SetValues & { type: SetType };
+
+export async function previousSetsFor(exerciseIds: string[], excludeWorkoutId?: string): Promise<Record<string, PreviousSet[]>> {
   const ids = [...new Set(exerciseIds)];
   if (ids.length === 0) return {};
   const rows = await db
@@ -171,6 +175,7 @@ export async function previousSetsFor(exerciseIds: string[], excludeWorkoutId?: 
       exerciseId: workoutExercises.exerciseId,
       wexId: workoutExercises.id,
       startedAt: workouts.startedAt,
+      type: workoutSets.type,
       weight: workoutSets.weight,
       reps: workoutSets.reps,
       repsRight: workoutSets.repsRight,
@@ -189,13 +194,14 @@ export async function previousSetsFor(exerciseIds: string[], excludeWorkoutId?: 
     )
     .orderBy(desc(workouts.startedAt), workoutExercises.position, workoutSets.position);
 
-  const result: Record<string, SetValues[]> = {};
+  const result: Record<string, PreviousSet[]> = {};
   const chosen: Record<string, string> = {};
   for (const r of rows) {
     // Erste (= neueste) Workout-Übung pro exerciseId gewinnt.
     if (!chosen[r.exerciseId]) chosen[r.exerciseId] = r.wexId;
     if (chosen[r.exerciseId] !== r.wexId) continue;
     (result[r.exerciseId] ??= []).push({
+      type: r.type,
       weight: r.weight,
       reps: r.reps,
       repsRight: r.repsRight,

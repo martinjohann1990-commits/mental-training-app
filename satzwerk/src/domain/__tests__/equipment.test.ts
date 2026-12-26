@@ -2,7 +2,8 @@ import {
   canPerform,
   defaultEquipmentConfig,
   dumbbellWeights,
-  normalizeKettlebells,
+  barbellStep,
+  normalizeWeights,
   parseEquipmentConfig,
 } from '@/domain/equipment';
 
@@ -19,9 +20,27 @@ describe('dumbbellWeights', () => {
   });
 });
 
-describe('normalizeKettlebells', () => {
-  it('sortiert, entfernt Duplikate und ungültige Stufen', () => {
-    expect(normalizeKettlebells([24, 16, 16, 13, 8])).toEqual([8, 16, 24]);
+describe('normalizeWeights', () => {
+  it('sortiert, entfernt Duplikate und Ungültiges, erlaubt freie Gewichte (z. B. 18 kg)', () => {
+    expect(normalizeWeights([24, 18, 16, 16, -4, 0, 999, 'x', NaN])).toEqual([16, 18, 24]);
+  });
+});
+
+describe('Eigene Kurzhantel-Liste & Langhantel-Sprung', () => {
+  it('Liste hat Vorrang vor dem Raster', () => {
+    expect(dumbbellWeights({ min: 2, max: 11, step: 1.5, weights: [5, 7.5, 12] })).toEqual([5, 7.5, 12]);
+    expect(dumbbellWeights({ min: 2, max: 11, step: 1.5, weights: [] })).toEqual([]);
+  });
+  it('überlebt das Laden aus der DB; alte Profile behalten ihr Raster', () => {
+    const base = defaultEquipmentConfig('home');
+    const own = { ...base, dumbbells: { ...base.dumbbells, weights: [5, 10] } };
+    expect(parseEquipmentConfig(JSON.parse(JSON.stringify(own))).dumbbells.weights).toEqual([5, 10]);
+    expect(parseEquipmentConfig(base).dumbbells.weights).toBeUndefined();
+  });
+  it('kleinster Sprung = zwei der leichtesten vorhandenen Scheiben', () => {
+    const base = defaultEquipmentConfig('home');
+    expect(barbellStep(base)).toBe(2.5);
+    expect(barbellStep({ ...base, barbell: { barWeight: 20, plates: [{ weight: 5, pairs: 1 }, { weight: 1.25, pairs: 0 }] } })).toBe(10);
   });
 });
 
@@ -45,7 +64,7 @@ describe('parseEquipmentConfig', () => {
   it('verwirft unbekannte Geräte und ungültige Zahlen', () => {
     const c = parseEquipmentConfig({
       available: ['kettlebell', 'laser'],
-      kettlebells: [16, 17],
+      kettlebells: [16, 'x', -1],
       dumbbells: { min: -1, max: 20, step: 'x' },
       barbell: { barWeight: 15, plates: [{ weight: 10, pairs: 2.7 }, { weight: 0, pairs: 1 }, { weight: 20, pairs: 1 }] },
     });

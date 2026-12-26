@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 
-import { Icon } from '@/components/ui';
+import { AppText, Icon } from '@/components/ui';
 import { useColors } from '@/theme/use-theme';
 
 export default function TabsLayout() {
@@ -14,6 +14,7 @@ export default function TabsLayout() {
         headerTintColor: c.text,
         headerTitleStyle: { fontWeight: '800', fontSize: 22 },
         tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border, ...(Platform.OS === 'web' ? { height: 62 } : null) },
+        tabBarLabelStyle: { fontWeight: '700', fontSize: 11 },
         tabBarActiveTintColor: c.accent,
         tabBarInactiveTintColor: c.textMuted,
         sceneStyle: { backgroundColor: c.background },
@@ -22,6 +23,14 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Training',
+          headerTitle: () => (
+            <AppText variant="title">
+              Satz
+              <AppText variant="title" accent>
+                werk
+              </AppText>
+            </AppText>
+          ),
           tabBarIcon: ({ color, size }) => <Icon name="dumbbell" color={color as string} size={size} />,
         }}
       />

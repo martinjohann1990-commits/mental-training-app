@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { ActiveWorkoutHero, HeroCard, RoutineCard, routineFacts, WeekStrip } from '@/components/home';
 import { Sheet, SheetItem } from '@/components/sheet';
 import { AppText, Button, Card, Chip, ChipRow, Divider, EmptyState, Icon, ListRow, SectionHeader, TextField } from '@/components/ui';
-import { useNow } from '@/components/workout/rest-bar';
 import {
   allFoldersQuery,
   allRoutinesQuery,
@@ -13,13 +13,15 @@ import {
   deleteFolder,
   deleteRoutine,
   duplicateRoutine,
+  lastRoutineUseQuery,
   moveRoutineToFolder,
   renameFolder,
 } from '@/db/repo/routines';
-import { recentWorkoutsQuery } from '@/db/repo/workouts';
+import { recentWorkoutsQuery, workoutStartsQuery } from '@/db/repo/workouts';
 import type { RoutineRow } from '@/db/schema';
 import { routineToDraftExercises } from '@/domain/routine';
-import { formatDuration, formatWeight } from '@/domain/units';
+import { nextRoutine } from '@/domain/routine-plan';
+import { formatDuration, formatVolume } from '@/domain/units';
 import { GoalCard, HabitTodayRow } from '@/components/habits-goals';
 import { useBackupReminder } from '@/hooks/use-backup-reminder';
 import { useBodyData } from '@/hooks/use-body';
@@ -30,30 +32,8 @@ import { confirmAction } from '@/lib/confirm';
 import { startWorkoutFrom } from '@/lib/start-workout';
 import { useActiveWorkout } from '@/stores/active-workout';
 import { useSettings } from '@/stores/settings';
-import { radius, spacing } from '@/theme/colors';
+import { spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
-
-function ActiveBanner() {
-  const c = useColors();
-  const draft = useActiveWorkout((s) => s.draft);
-  const now = useNow(1000);
-  if (!draft) return null;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Laufendes Workout fortsetzen"
-      onPress={() => router.push('/workout/active')}
-      style={{ backgroundColor: c.accent, borderRadius: radius.lg, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <Icon name="play-circle" size={32} color={c.onAccent} />
-      <View style={{ flex: 1 }}>
-        <AppText style={{ color: c.onAccent, fontWeight: '800' }}>Workout läuft · {formatDuration((now - draft.startedAt) / 1000)}</AppText>
-        <AppText style={{ color: c.onAccent }} numberOfLines={1}>
-          {draft.name} – tippen zum Fortsetzen
-        </AppText>
-      </View>
-    </Pressable>
-  );
-}
 
 function greetingName(): string {
   const h = new Date().getHours();
@@ -69,7 +49,14 @@ export default function TrainingScreen() {
   const draft = useActiveWorkout((s) => s.draft);
   const { data: routines } = useLiveQuery(allRoutinesQuery());
   const { data: folders } = useLiveQuery(allFoldersQuery());
-  const { data: recent } = useLiveQuery(recentWorkoutsQuery(5));
+  const { data: recent } = useLiveQuery(recentWorkoutsQuery(3));
+  const { data: starts } = useLiveQuery(workoutStartsQuery());
+  const { data: uses } = useLiveQuery(lastRoutineUseQuery());
+  const [now] = useState(() => Date.now());
+  const startTimes = useMemo(() => starts.map((s) => s.startedAt.getTime()), [starts]);
+  const lastUsed = useMemo(() => new Map(uses.flatMap((u) => (u.routineId && u.lastAt ? [[u.routineId, u.lastAt.getTime()] as const] : []))), [uses]);
+  const next = nextRoutine(routines, lastUsed);
+  const startRoutine = (r: RoutineRow) => startWorkoutFrom(r.name, routineToDraftExercises(r.exercises), r.id);
   const [menuFor, setMenuFor] = useState<RoutineRow | null>(null);
   const [folderMenu, setFolderMenu] = useState<{ id: string; name: string } | null>(null);
   const [folderName, setFolderName] = useState<string | null>(null);
@@ -89,17 +76,20 @@ export default function TrainingScreen() {
     r.exercises
       .map((e) => map.get(e.exerciseId)?.name)
       .filter(Boolean)
-      .join(', ') || 'Noch keine Übungen';
+      .join(', ');
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}>
-      <View style={{ gap: spacing.xs }}>
-        <AppText variant="title">
-          Satz<AppText variant="title" accent>werk</AppText>
-        </AppText>
-      </View>
+      <WeekStrip starts={startTimes} />
 
-      <ActiveBanner />
+      <ActiveWorkoutHero />
+      {!draft && next && (
+        <HeroCard label="Als Nächstes" title={next.name} subtitle={routineFacts(next, lastUsed.get(next.id), now)} action="Routine starten" onPress={() => startRoutine(next)} />
+      )}
+      {!draft && (
+        <Button title="Freies Workout starten" icon="play" variant={next ? 'secondary' : 'primary'} onPress={() => startWorkoutFrom(greetingName(), [])} />
+      )}
+
       {backup.remind && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: c.accent }}>
           <Icon name="cloud-alert-outline" color={c.accent} size={28} />
@@ -115,40 +105,9 @@ export default function TrainingScreen() {
           </View>
         </Card>
       )}
-      {!draft && <Button title="Leeres Workout starten" icon="play" onPress={() => startWorkoutFrom(greetingName(), [])} />}
-
-      {habits.length > 0 && (
-        <>
-          <SectionHeader action={<Button title="Alle" variant="ghost" small onPress={() => router.push('/habits')} />}>Heute</SectionHeader>
-          <Card style={{ paddingVertical: 0 }}>
-            {habits.map((h, i) => (
-              <View key={h.id}>
-                {i > 0 && <Divider />}
-                <HabitTodayRow h={h} day={today} />
-              </View>
-            ))}
-          </Card>
-        </>
-      )}
-
-      {openGoals.length > 0 && (
-        <>
-          <SectionHeader action={<Button title="Alle" variant="ghost" small onPress={() => router.push('/goals')} />}>Ziele</SectionHeader>
-          {openGoals.map((g) => (
-            <GoalCard
-              key={g.id}
-              g={g}
-              unit={unit}
-              measureUnit={fields.find((f) => f.key === g.refId)?.unit}
-              habitUnit={habits.find((h) => h.id === g.refId)?.streak.unit}
-            />
-          ))}
-        </>
-      )}
-
       <SectionHeader
         action={
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row' }}>
             <Button title="KI" icon="creation" variant="ghost" small onPress={() => router.push('/ai')} />
             <Button title="Ordner" icon="folder-plus-outline" variant="ghost" small onPress={() => setFolderName('')} />
             <Button title="Routine" icon="plus" variant="ghost" small onPress={() => router.push({ pathname: '/routine/[id]', params: { id: 'new' } })} />
@@ -188,36 +147,42 @@ export default function TrainingScreen() {
             )}
             {!collapsed[g.id ?? 'none'] &&
               g.items.map((r) => (
-                <Card key={r.id} style={{ gap: spacing.sm }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Routine ${r.name} öffnen`}
-                      onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })}
-                      style={{ flex: 1 }}>
-                      <AppText variant="heading">{r.name}</AppText>
-                      <AppText variant="caption" muted numberOfLines={2}>
-                        {summary(r)}
-                      </AppText>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Optionen für ${r.name}`} hitSlop={10} onPress={() => setMenuFor(r)}>
-                      <Icon name="dots-vertical" color={c.textMuted} />
-                    </Pressable>
-                  </View>
-                  <Button
-                    title="Routine starten"
-                    small
-                    icon="play"
-                    disabled={r.exercises.length === 0}
-                    onPress={() => startWorkoutFrom(r.name, routineToDraftExercises(r.exercises), r.id)}
-                  />
-                </Card>
+                <RoutineCard key={r.id} r={r} names={summary(r)} facts={routineFacts(r, lastUsed.get(r.id), now)} onStart={() => startRoutine(r)} onMenu={() => setMenuFor(r)} />
               ))}
           </View>
         ),
       )}
 
-      <SectionHeader>Letzte Workouts</SectionHeader>
+      {habits.length > 0 && (
+        <>
+          <SectionHeader action={<Button title="Alle" variant="ghost" small onPress={() => router.push('/habits')} />}>Heute</SectionHeader>
+          <Card style={{ paddingVertical: 0 }}>
+            {habits.map((h, i) => (
+              <View key={h.id}>
+                {i > 0 && <Divider />}
+                <HabitTodayRow h={h} day={today} />
+              </View>
+            ))}
+          </Card>
+        </>
+      )}
+
+      {openGoals.length > 0 && (
+        <>
+          <SectionHeader action={<Button title="Alle" variant="ghost" small onPress={() => router.push('/goals')} />}>Ziele</SectionHeader>
+          {openGoals.map((g) => (
+            <GoalCard
+              key={g.id}
+              g={g}
+              unit={unit}
+              measureUnit={fields.find((f) => f.key === g.refId)?.unit}
+              habitUnit={habits.find((h) => h.id === g.refId)?.streak.unit}
+            />
+          ))}
+        </>
+      )}
+
+      <SectionHeader action={<Button title="Alle" variant="ghost" small onPress={() => router.push('/history')} />}>Letzte Workouts</SectionHeader>
       {recent.length === 0 ? (
         <AppText muted>Noch keine Workouts gespeichert.</AppText>
       ) : (
@@ -230,7 +195,7 @@ export default function TrainingScreen() {
                 title={w.name}
                 subtitle={`${w.startedAt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${formatDuration(
                   (w.endedAt.getTime() - w.startedAt.getTime()) / 1000,
-                )} · ${w.setCount} Sätze · ${formatWeight(w.volume, unit)}`}
+                )} · ${w.setCount} ${w.setCount === 1 ? 'Satz' : 'Sätze'}${w.volume > 0 ? ` · ${formatVolume(w.volume, unit)}` : ''}`}
                 onPress={() => router.push({ pathname: '/workout/[id]', params: { id: w.id } })}
               />
             </View>

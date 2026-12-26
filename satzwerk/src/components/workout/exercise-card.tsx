@@ -3,12 +3,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { ExerciseRow } from '@/db/schema';
 import { describeInterval } from '@/domain/interval';
 import { formatDuration, formatWeight, fromDisplayWeight, toDisplayWeight, type Unit } from '@/domain/units';
-import { type DraftExercise, type DraftSet, fieldsFor, nextSetType, SET_TYPES, type SetValues } from '@/domain/workout';
+import type { Suggestion } from '@/domain/strength';
+import { type DraftExercise, type DraftSet, fieldsFor, SET_TYPES, type SetValues } from '@/domain/workout';
 import { formatDecimal } from '@/lib/number';
 import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
-import { AppText, Button, Icon } from '../ui';
+import { exerciseIcon } from '../icons';
+import { AppText, Button, Icon, type IconName } from '../ui';
 import { DurationCell, NumberCell, PickerCell } from './inputs';
 
 export type CardMode = 'workout' | 'routine';
@@ -18,11 +20,19 @@ type Props = {
   exercise: DraftExercise;
   info: ExerciseRow | undefined;
   unit: Unit;
-  previous?: SetValues[];
+  /** Werte vom letzten Mal, je Satz bereits zugeordnet. */
+  previous?: (SetValues | null)[];
+  suggestion?: Suggestion | null;
+  canWarmup?: boolean;
   /** Feste Gewichtsstufen (KB/KH) → Gewichtsfeld öffnet Auswahl. */
   hasWeightOptions?: boolean;
   supersetLabel?: string | null;
   onOpenMenu: () => void;
+  onOpenDetails: () => void;
+  onReplace: () => void;
+  onEditRest: () => void;
+  onOpenOneRepMax: () => void;
+  onWarmup: () => void;
   onOpenSet: (setKey: string) => void;
   onPickWeight: (setKey: string) => void;
   onPatchSet: (setKey: string, patch: Partial<DraftSet>) => void;
@@ -62,30 +72,46 @@ export function ExerciseCard(props: Props) {
   const isBodyweight = loggingType === 'bodyweight_reps';
   let workingIndex = 0;
 
+  const allDone = mode === 'workout' && exercise.sets.length > 0 && exercise.sets.every((s) => s.completed);
+  const name = info?.name ?? 'Unbekannte Übung';
+  const { suggestion } = props;
+
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: c.surface, borderLeftColor: supersetLabel ? c.accent : 'transparent' },
-      ]}>
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: allDone ? c.success : supersetLabel ? c.accent : c.border }]}>
+      {supersetLabel && (
+        <AppText variant="caption" accent style={{ fontWeight: '800' }}>
+          {supersetLabel}
+        </AppText>
+      )}
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          {supersetLabel && (
-            <AppText variant="caption" accent style={{ fontWeight: '700' }}>
-              {supersetLabel}
-            </AppText>
-          )}
-          <AppText variant="heading" accent numberOfLines={2}>
-            {info?.name ?? 'Unbekannte Übung'}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${name}: Details und Verlauf`}
+          onPress={props.onOpenDetails}
+          style={({ pressed }) => [styles.titleRow, { opacity: pressed ? 0.6 : 1 }]}>
+          <View style={[styles.tile, { backgroundColor: allDone ? c.successMuted : c.accentMuted }]}>
+            <Icon name={allDone ? 'check-bold' : info ? exerciseIcon(info.primaryMuscle, info.equipment) : 'help'} size={20} color={allDone ? c.success : c.accent} />
+          </View>
+          <AppText variant="heading" numberOfLines={2} style={{ flex: 1 }}>
+            {name}
           </AppText>
-          <AppText variant="caption" muted>
-            Pause {exercise.restSeconds > 0 ? formatDuration(exercise.restSeconds) : 'aus'}
-            {exercise.interval ? ` · ${describeInterval(exercise.interval)}` : ''}
-          </AppText>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Optionen für ${info?.name ?? 'Übung'}`} onPress={props.onOpenMenu} hitSlop={10} style={{ padding: 4 }}>
-          <Icon name="dots-vertical" color={c.textMuted} />
         </Pressable>
+        <HeaderButton icon="swap-horizontal" label={`${name} ersetzen`} onPress={props.onReplace} />
+        <HeaderButton icon="dots-vertical" label={`Optionen für ${name}`} onPress={props.onOpenMenu} />
+      </View>
+
+      <View style={styles.pills}>
+        <Pill icon="timer-sand" text={exercise.restSeconds > 0 ? formatDuration(exercise.restSeconds) : 'Keine Pause'} label={`Pausenzeit für ${name} ändern`} onPress={props.onEditRest} />
+        {exercise.interval && <Pill icon="timer-outline" text={describeInterval(exercise.interval)} label="Intervall-Modus ändern" onPress={props.onOpenMenu} />}
+        {suggestion && (
+          <Pill
+            icon={suggestion.reason === 'progress' || suggestion.reason === 'reps' ? 'trending-up' : 'target'}
+            text={`${formatWeight(suggestion.weight, unit)} × ${suggestion.reps}`}
+            label={`Vorschlag für ${name}: ${formatWeight(suggestion.weight, unit)} mal ${suggestion.reps}`}
+            onPress={props.onOpenOneRepMax}
+            accent
+          />
+        )}
       </View>
 
       {exercise.note ? (
@@ -119,25 +145,26 @@ export function ExerciseCard(props: Props) {
       {exercise.sets.map((s, i) => {
         const prev = previous?.[i];
         const label = s.type === 'normal' ? String(++workingIndex) : SET_TYPES[s.type].short;
-        const rowBg = s.completed ? c.accentMuted : 'transparent';
+        const rowBg = s.completed ? c.successMuted : 'transparent';
         return (
           <View key={s.key} style={[styles.row, { backgroundColor: rowBg, borderRadius: radius.sm }]}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Satz ${i + 1}, ${SET_TYPES[s.type].label}. Tippen ändert den Typ, lange drücken für Details`}
-              onPress={() => props.onPatchSet(s.key, { type: nextSetType(s.type) })}
-              onLongPress={() => props.onOpenSet(s.key)}
-              style={styles.colSet}>
+              accessibilityLabel={`Satz ${i + 1}, ${SET_TYPES[s.type].label}${s.rpe !== null ? `, RPE ${formatDecimal(s.rpe)}` : ''} – Typ, RPE und Notiz`}
+              hitSlop={4}
+              onPress={() => props.onOpenSet(s.key)}
+              style={[styles.colSet, styles.setNumber, { backgroundColor: c.surfaceAlt }]}>
               <AppText
                 style={{
                   fontWeight: '800',
                   textAlign: 'center',
-                  color: s.type === 'normal' ? c.text : s.type === 'warmup' ? '#E8B019' : c.danger,
+                  fontSize: 15,
+                  color: s.type === 'normal' ? c.text : s.type === 'warmup' ? c.warning : c.danger,
                 }}>
                 {label}
               </AppText>
               {(s.rpe !== null || !!s.note) && (
-                <AppText variant="caption" muted style={{ textAlign: 'center', fontSize: 10 }}>
+                <AppText variant="caption" muted style={{ textAlign: 'center', fontSize: 10, lineHeight: 11 }}>
                   {s.rpe !== null ? `@${formatDecimal(s.rpe)}` : '✎'}
                 </AppText>
               )}
@@ -146,7 +173,7 @@ export function ExerciseCard(props: Props) {
               <Pressable
                 accessibilityLabel="Werte vom letzten Mal übernehmen"
                 disabled={!prev}
-                onPress={() => prev && props.onPatchSet(s.key, { ...prev })}
+                onPress={() => prev && props.onPatchSet(s.key, { weight: prev.weight, reps: prev.reps, repsRight: prev.repsRight, duration: prev.duration, distance: prev.distance })}
                 style={styles.colPrev}>
                 <AppText variant="caption" muted numberOfLines={2} style={{ textAlign: 'center' }}>
                   {prev ? formatSetValues(prev, fields, unit) : '–'}
@@ -225,22 +252,57 @@ export function ExerciseCard(props: Props) {
                 accessibilityState={{ checked: s.completed }}
                 accessibilityLabel={`Satz ${i + 1} abhaken`}
                 onPress={() => props.onToggleSet?.(s.key)}
-                style={[styles.colCheck, styles.check, { backgroundColor: s.completed ? c.accent : c.surfaceAlt }]}>
-                <Icon name="check" size={20} color={s.completed ? c.onAccent : c.textMuted} />
+                style={[styles.colCheck, styles.check, { backgroundColor: s.completed ? c.success : c.surfaceAlt }]}>
+                <Icon name="check-bold" size={18} color={s.completed ? c.background : c.textMuted} />
               </Pressable>
             )}
           </View>
         );
       })}
 
-      <Button title="Satz hinzufügen" icon="plus" variant="secondary" small onPress={props.onAddSet} />
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <Button title="Satz hinzufügen" icon="plus" variant="secondary" small style={{ flex: 1 }} onPress={props.onAddSet} />
+        {props.canWarmup && <Button title="Aufwärmen" icon="fire" variant="secondary" small onPress={props.onWarmup} />}
+      </View>
     </View>
   );
 }
 
+function HeaderButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => ({ padding: 8, opacity: pressed ? 0.5 : 1 })}>
+      <Icon name={icon} color={c.textMuted} />
+    </Pressable>
+  );
+}
+
+/** Antippbare Kurzinfo unter dem Übungsnamen. */
+function Pill({ icon, text, label, onPress, accent }: { icon: IconName; text: string; label: string; onPress: () => void; accent?: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={({ pressed }) => [styles.pill, { backgroundColor: accent ? c.accentMuted : c.surfaceAlt, opacity: pressed ? 0.6 : 1 }]}>
+      <Icon name={icon} size={14} color={accent ? c.accent : c.textMuted} />
+      <AppText variant="caption" accent={accent} muted={!accent} style={{ fontWeight: '700' }}>
+        {text}
+      </AppText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, borderLeftWidth: 3 },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  card: { borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, borderWidth: 1 },
+  header: { flexDirection: 'row', alignItems: 'center' },
+  titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  tile: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
+  setNumber: { height: 34, borderRadius: radius.sm, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3, paddingHorizontal: 2 },
   colSet: { width: 34, alignItems: 'center', textAlign: 'center' },
   colPrev: { flex: 1.3, minWidth: 0, alignItems: 'center', textAlign: 'center' },

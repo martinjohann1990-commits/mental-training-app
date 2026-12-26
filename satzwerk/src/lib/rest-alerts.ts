@@ -74,6 +74,11 @@ export async function cancelRestEnd(id: string | null | undefined): Promise<void
   }
 }
 
+/** Kurzes Antippen-Feedback (ohne Ton), z. B. beim Abhaken oder Verschieben. */
+export function tapFeedback(): void {
+  if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+}
+
 /** Haptisches Feedback im Vordergrund (Pause vorbei / Phasenwechsel im Intervall). */
 export function buzz(kind: 'end' | 'tick' | 'phase' = 'end'): void {
   playSound(kind === 'tick' ? 'tick' : 'end');

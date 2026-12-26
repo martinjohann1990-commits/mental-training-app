@@ -10,6 +10,7 @@ import { AppText } from '@/components/ui';
 import { initDatabase } from '@/db/client';
 import { seedDatabase } from '@/db/seed';
 import { AppLockOverlay } from '@/components/lock-gate';
+import { SnackbarHost } from '@/components/snackbar';
 import { initRestAlerts } from '@/lib/rest-alerts';
 import { initSounds } from '@/lib/sounds';
 import { subscribeAutoLock } from '@/stores/app-lock';
@@ -103,6 +104,7 @@ export default function RootLayout() {
           <Stack.Screen name="exercise/[id]" options={{ title: 'Übung' }} />
           <Stack.Screen name="exercise/edit" options={{ title: 'Eigene Übung', presentation: 'modal' }} />
           <Stack.Screen name="settings/index" options={{ title: 'Einstellungen' }} />
+          <Stack.Screen name="settings/weights" options={{ title: 'Meine Gewichte' }} />
           <Stack.Screen name="settings/backup" options={{ title: 'Backup' }} />
           <Stack.Screen name="settings/equipment/index" options={{ title: 'Mein Equipment' }} />
           <Stack.Screen name="settings/equipment/[id]" options={{ title: 'Equipment-Profil' }} />
@@ -127,6 +129,7 @@ export default function RootLayout() {
           <Stack.Screen name="ai/prompt" options={{ title: 'KI-Plan' }} />
           <Stack.Screen name="ai/import" options={{ title: 'KI-Plan importieren' }} />
         </Stack>
+        <SnackbarHost />
         <AppLockOverlay />
       </ThemeProvider>
     </GestureHandlerRootView>

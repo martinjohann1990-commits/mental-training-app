@@ -2,27 +2,31 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import type { PreviousSet } from '@/db/repo/workouts';
 import * as ops from '@/domain/draft-ops';
-import { dumbbellWeights } from '@/domain/equipment';
-import { type DraftExercise, type DraftSet, type IntervalConfig, type SetValues, toggleSupersetWithNext } from '@/domain/workout';
+import { currentOneRepMax, FREE_WEIGHT, lastWorkSets, type Suggestion, suggestSet, warmupPlan, type WeightRule } from '@/domain/strength';
+import { type DraftExercise, type DraftSet, type IntervalConfig, toggleSupersetWithNext } from '@/domain/workout';
 import { useActiveEquipment } from '@/hooks/use-equipment';
-import { useEquipmentCatalog } from '@/hooks/use-equipment-catalog';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
-import { confirmAction } from '@/lib/confirm';
+import { useHistory } from '@/hooks/use-history';
+import { useWeightRules } from '@/hooks/use-weight-rules';
 import { useSettings } from '@/stores/settings';
+import { showSnack } from '@/stores/snackbar';
 import { spacing } from '@/theme/colors';
 
 import { ExercisePicker } from '../exercise-picker';
-import { Button } from '../ui';
+import { AppText, Button } from '../ui';
 import { type CardMode, ExerciseCard } from './exercise-card';
 import { IntervalTimer } from './interval-timer';
+import { OneRepMaxSheet } from './one-rep-max';
+import { ReorderSheet } from './reorder-sheet';
 import { ExerciseMenuSheet, PlateCalculatorSheet, SetDetailSheet, WeightPickerSheet } from './sheets';
 
 type Props = {
   mode: CardMode;
   exercises: DraftExercise[];
   onChange: (fn: (list: DraftExercise[]) => DraftExercise[]) => void;
-  previous?: Record<string, SetValues[]>;
+  previous?: Record<string, PreviousSet[]>;
   /** Nur im Workout-Modus. */
   onToggleSet?: (exKey: string, setKey: string) => void;
   onIntervalResult?: (exKey: string, config: IntervalConfig, totalReps: number | null) => void;
@@ -35,28 +39,41 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
   const map = useExerciseMap();
   const unit = useSettings((s) => s.unit);
   const equipment = useActiveEquipment();
-  const { byRef: equipmentByRef } = useEquipmentCatalog();
+  const defaultRest = useSettings((s) => s.defaultRest);
+  const ruleFor = useWeightRules();
+  const history = useHistory();
+  const [now] = useState(() => Date.now());
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [replaceFor, setReplaceFor] = useState<string | null>(null);
+  const [reorderOpen, setReorderOpen] = useState(false);
+  const [menuFor, setMenuFor] = useState<{ ex: string; view: 'main' | 'rest' } | null>(null);
   const [setFor, setSetFor] = useState<{ ex: string; set: string } | null>(null);
   const [weightFor, setWeightFor] = useState<{ ex: string; set: string } | null>(null);
+  const [following, setFollowing] = useState(true);
   const [platesFor, setPlatesFor] = useState<string | null>(null);
   const [intervalFor, setIntervalFor] = useState<string | null>(null);
+  const [oneRmFor, setOneRmFor] = useState<string | null>(null);
 
-  const kbWeights = equipment?.config.kettlebells ?? [];
-  const dbWeights = useMemo(() => (equipment ? dumbbellWeights(equipment.config.dumbbells) : []), [equipment]);
-
-  /** Feste Gewichtsstufen für eine Übung: KB-Stufen bzw. Kurzhantel-Raster. */
-  const weightOptionsFor = (exerciseId: string): number[] | null => {
-    const info = map.get(exerciseId);
-    if (!info) return null;
-    // Eigene Geräte mit hinterlegten Gewichten haben Vorrang.
-    const custom = info.equipment.map((e) => equipmentByRef.get(e)).find((e) => e?.custom && e.weights.length > 0);
-    if (custom) return custom.weights;
-    if (info.equipment.includes('kettlebell')) return kbWeights;
-    if (info.equipment.includes('dumbbell') && !info.equipment.includes('barbell')) return dbWeights;
-    return null;
-  };
+  /** Gewichtsregel, 1RM und Vorschlag je Übung (nur bei Gewicht × Wdh. sinnvoll). */
+  const coach = useMemo(() => {
+    const result = new Map<string, { rule: WeightRule; oneRepMax: ReturnType<typeof currentOneRepMax>; suggestion: Suggestion | null; loadable: boolean; warmup: ReturnType<typeof warmupPlan> }>();
+    for (const ex of exercises) {
+      const info = map.get(ex.exerciseId);
+      const rule = info ? ruleFor(info.equipment) : FREE_WEIGHT;
+      const loadable = info?.loggingType === 'weight_reps' || info?.loggingType === 'reps_per_side';
+      if (!loadable || !history) {
+        result.set(ex.key, { rule, oneRepMax: null, suggestion: null, loadable, warmup: [] });
+        continue;
+      }
+      const oneRepMax = currentOneRepMax(history.sets, ex.exerciseId, now);
+      const work = ex.sets.filter((s) => s.type !== 'warmup');
+      const suggestion = ex.interval ? null : suggestSet({ last: lastWorkSets(history.sets, ex.exerciseId), oneRepMax, targetReps: work.find((s) => s.reps)?.reps ?? null, rule });
+      const workWeight = Math.max(0, ...work.map((s) => s.weight ?? 0)) || (suggestion?.weight ?? 0);
+      const untouched = !ex.interval && ex.sets.every((s) => !s.completed && s.type !== 'warmup');
+      result.set(ex.key, { rule, oneRepMax, suggestion, loadable, warmup: untouched && workWeight > 0 ? warmupPlan(workWeight, rule) : [] });
+    }
+    return result;
+  }, [exercises, map, ruleFor, history, now]);
 
   const supersetLabels = useMemo(() => {
     const labels = new Map<string, string>();
@@ -69,20 +86,53 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
     return labels;
   }, [exercises]);
 
-  const menuIndex = exercises.findIndex((e) => e.key === menuFor);
+  const menuIndex = exercises.findIndex((e) => e.key === menuFor?.ex);
   const menuEx = exercises[menuIndex];
   const setEx = exercises.find((e) => e.key === setFor?.ex);
   const setObj = setEx?.sets.find((s) => s.key === setFor?.set);
   const weightEx = exercises.find((e) => e.key === weightFor?.ex);
-  const weightSet = weightEx?.sets.find((s) => s.key === weightFor?.set);
+  const weightIndex = weightEx?.sets.findIndex((s) => s.key === weightFor?.set) ?? -1;
+  const weightSet = weightEx?.sets[weightIndex];
+  const oneRmEx = exercises.find((e) => e.key === oneRmFor);
+  const oneRmCoach = oneRmFor ? coach.get(oneRmFor) : undefined;
+  const replaceEx = exercises.find((e) => e.key === replaceFor);
+  const nameOf = (ex: DraftExercise) => map.get(ex.exerciseId)?.name ?? 'Übung';
+  const perSide = (ex: DraftExercise) => map.get(ex.exerciseId)?.loggingType === 'reps_per_side';
   const intervalEx = exercises.find((e) => e.key === intervalFor);
   const platesEx = exercises.find((e) => e.key === platesFor);
 
   const patchSet = (exKey: string, setKey: string, patch: Partial<DraftSet>) =>
     onChange((l) => ops.patchSet(l, exKey, setKey, patch));
 
+  const removeSet = (ex: DraftExercise, setKey: string) => {
+    const index = ex.sets.findIndex((s) => s.key === setKey);
+    const set = ex.sets[index];
+    if (!set) return;
+    onChange((l) => ops.removeSet(l, ex.key, setKey));
+    showSnack('Satz gelöscht', { label: 'Rückgängig', onPress: () => onChange((l) => ops.insertSet(l, ex.key, index, set)) });
+  };
+
+  const removeExercise = (ex: DraftExercise) => {
+    const before = exercises;
+    onChange((l) => ops.removeExercise(l, ex.key));
+    showSnack(`${nameOf(ex)} entfernt`, { label: 'Rückgängig', onPress: () => onChange((l) => ops.restoreExercise(l, before, ex.key)) });
+  };
+
+  const insertWarmup = (ex: DraftExercise) => {
+    const plan = coach.get(ex.key)?.warmup ?? [];
+    onChange((l) => ops.setWarmups(l, ex.key, plan));
+  };
+
   return (
     <View style={{ gap: spacing.md }}>
+      {exercises.length > 1 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <AppText variant="label" muted>
+            {exercises.length} Übungen
+          </AppText>
+          <Button title="Ordnen" icon="sort" variant="ghost" small onPress={() => setReorderOpen(true)} />
+        </View>
+      )}
       {exercises.map((ex) => {
         const info = map.get(ex.exerciseId);
         return (
@@ -92,21 +142,22 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
             exercise={ex}
             info={info}
             unit={unit}
-            previous={previous?.[ex.exerciseId]}
-            hasWeightOptions={!!weightOptionsFor(ex.exerciseId)?.length}
+            previous={ops.alignPrevious(ex.sets, previous?.[ex.exerciseId])}
+            suggestion={coach.get(ex.key)?.suggestion}
+            canWarmup={!!coach.get(ex.key)?.warmup.length}
+            hasWeightOptions={!!coach.get(ex.key)?.rule.options?.length}
             supersetLabel={supersetLabels.get(ex.key) ?? null}
-            onOpenMenu={() => setMenuFor(ex.key)}
+            onOpenMenu={() => setMenuFor({ ex: ex.key, view: 'main' })}
+            onEditRest={() => setMenuFor({ ex: ex.key, view: 'rest' })}
+            onOpenDetails={() => router.push({ pathname: '/exercise/[id]', params: { id: ex.exerciseId } })}
+            onReplace={() => setReplaceFor(ex.key)}
+            onOpenOneRepMax={() => setOneRmFor(ex.key)}
+            onWarmup={() => insertWarmup(ex)}
             onOpenSet={(setKey) => setSetFor({ ex: ex.key, set: setKey })}
             onPickWeight={(setKey) => setWeightFor({ ex: ex.key, set: setKey })}
             onPatchSet={(setKey, patch) => patchSet(ex.key, setKey, patch)}
             onAddSet={() => onChange((l) => ops.addSet(l, ex.key))}
-            onRemoveSet={(setKey) => {
-              const set = ex.sets.find((x) => x.key === setKey);
-              const remove = () => onChange((l) => ops.removeSet(l, ex.key, setKey));
-              // Abgehakte Sätze im Workout nur mit Rückfrage löschen (Schutz vor Fehltipp neben dem Haken).
-              if (mode === 'workout' && set?.completed) confirmAction('Satz löschen?', 'Der abgehakte Satz wird entfernt.', 'Löschen', remove);
-              else remove();
-            }}
+            onRemoveSet={(setKey) => removeSet(ex, setKey)}
             onToggleSet={onToggleSet ? (setKey) => onToggleSet(ex.key, setKey) : undefined}
             onStartInterval={ex.interval && onIntervalResult ? () => setIntervalFor(ex.key) : undefined}
           />
@@ -118,25 +169,55 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
       <ExercisePicker
         visible={pickerOpen}
         multi
+        title="Übungen hinzufügen"
         onClose={() => setPickerOpen(false)}
         onPickMany={(ids) => {
-          onChange((l) => ops.addExercises(l, ids));
+          onChange((l) => ops.addExercises(l, ids, defaultRest));
           setPickerOpen(false);
         }}
         onPick={(id) => {
-          onChange((l) => ops.addExercises(l, [id]));
+          onChange((l) => ops.addExercises(l, [id], defaultRest));
           setPickerOpen(false);
         }}
       />
 
+      <ExercisePicker
+        visible={!!replaceEx}
+        title={replaceEx ? `${nameOf(replaceEx)} ersetzen` : undefined}
+        similarTo={replaceEx && map.get(replaceEx.exerciseId)}
+        onClose={() => setReplaceFor(null)}
+        onPick={(id) => {
+          if (replaceEx) onChange((l) => ops.replaceExercise(l, replaceEx.key, id));
+          setReplaceFor(null);
+        }}
+      />
+
+      <ReorderSheet
+        visible={reorderOpen && exercises.length > 0}
+        onClose={() => setReorderOpen(false)}
+        items={exercises.map((e) => ({
+          key: e.key,
+          title: nameOf(e),
+          subtitle: `${e.sets.length} ${e.sets.length === 1 ? 'Satz' : 'Sätze'}`,
+          tag: supersetLabels.get(e.key) ?? null,
+        }))}
+        onMove={(key, to) => onChange((l) => ops.moveExerciseTo(l, key, to))}
+        onRemove={(key) => {
+          const ex = exercises.find((e) => e.key === key);
+          if (ex) removeExercise(ex);
+        }}
+      />
+
       <ExerciseMenuSheet
-        key={menuFor ?? 'none'}
+        key={menuFor ? `${menuFor.ex}-${menuFor.view}` : 'none'}
         visible={!!menuEx}
         onClose={() => setMenuFor(null)}
         exercise={menuEx}
         name={menuEx ? (map.get(menuEx.exerciseId)?.name ?? 'Übung') : ''}
-        canMoveUp={menuIndex > 0}
-        canMoveDown={menuIndex >= 0 && menuIndex < exercises.length - 1}
+        initialView={menuFor?.view}
+        canReorder={exercises.length > 1}
+        showOneRepMax={!!menuEx && !!coach.get(menuEx.key)?.loadable}
+        canWarmup={!!menuEx && !!coach.get(menuEx.key)?.warmup.length}
         hasNext={menuIndex >= 0 && menuIndex < exercises.length - 1}
         linkedWithNext={
           !!menuEx && menuEx.supersetGroup !== null && exercises[menuIndex + 1]?.supersetGroup === menuEx.supersetGroup
@@ -159,14 +240,25 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
               onChange((l) => toggleSupersetWithNext(l, l.findIndex((e) => e.key === k)));
               setMenuFor(null);
               break;
-            case 'up':
-            case 'down':
-              onChange((l) => ops.moveExercise(l, k, a.type === 'up' ? -1 : 1));
+            case 'replace':
+              setMenuFor(null);
+              setReplaceFor(k);
+              break;
+            case 'reorder':
+              setMenuFor(null);
+              setReorderOpen(true);
+              break;
+            case 'onerm':
+              setMenuFor(null);
+              setOneRmFor(k);
+              break;
+            case 'warmup':
+              insertWarmup(menuEx);
               setMenuFor(null);
               break;
             case 'remove':
-              onChange((l) => ops.removeExercise(l, k));
               setMenuFor(null);
+              removeExercise(menuEx);
               break;
             case 'plates':
               setMenuFor(null);
@@ -187,23 +279,47 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, onTogg
         onClose={() => setSetFor(null)}
         onPatch={(patch) => setFor && patchSet(setFor.ex, setFor.set, patch)}
         onDelete={() => {
-          if (setFor) onChange((l) => ops.removeSet(l, setFor.ex, setFor.set));
+          if (setEx && setFor) removeSet(setEx, setFor.set);
           setSetFor(null);
         }}
       />
 
       <WeightPickerSheet
         visible={!!weightSet}
-        title={weightEx ? (map.get(weightEx.exerciseId)?.name ?? 'Gewicht') : 'Gewicht'}
-        options={weightEx ? (weightOptionsFor(weightEx.exerciseId) ?? []) : []}
+        title={weightEx ? nameOf(weightEx) : 'Gewicht'}
+        options={(weightEx && coach.get(weightEx.key)?.rule.options) ?? []}
         value={weightSet?.weight ?? null}
+        last={weightEx ? (ops.alignPrevious(weightEx.sets, previous?.[weightEx.exerciseId])[weightIndex]?.weight ?? null) : null}
+        suggested={weightEx && weightSet?.type !== 'warmup' ? (coach.get(weightEx.key)?.suggestion?.weight ?? null) : null}
         unit={unit}
+        following={following}
+        onFollowingChange={setFollowing}
         onClose={() => setWeightFor(null)}
         onPick={(kg) => {
-          if (weightFor) patchSet(weightFor.ex, weightFor.set, { weight: kg });
+          if (weightFor) onChange((l) => ops.setWeight(l, weightFor.ex, weightFor.set, kg, following));
           setWeightFor(null);
         }}
       />
+
+      {oneRmEx && oneRmCoach && (
+        <OneRepMaxSheet
+          visible
+          onClose={() => setOneRmFor(null)}
+          title={nameOf(oneRmEx)}
+          oneRepMax={oneRmCoach.oneRepMax}
+          rule={oneRmCoach.rule}
+          unit={unit}
+          suggestion={oneRmCoach.suggestion}
+          onFill={(v) => {
+            onChange((l) => ops.fillOpenSets(l, oneRmEx.key, v, perSide(oneRmEx)));
+            setOneRmFor(null);
+          }}
+          onTest={(plan) => {
+            onChange((l) => ops.replaceOpenSets(l, oneRmEx.key, plan, perSide(oneRmEx)));
+            setOneRmFor(null);
+          }}
+        />
+      )}
 
       {platesEx && equipment && (
         <PlateCalculatorSheet

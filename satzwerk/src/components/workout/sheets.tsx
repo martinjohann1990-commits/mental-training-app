@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -11,67 +12,85 @@ import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
 import { Sheet, SheetItem } from '../sheet';
-import { AppText, Button, Chip, ChipRow, Segmented, TextField } from '../ui';
+import { AppText, Button, Chip, ChipRow, Segmented, TextField, ToggleRow } from '../ui';
 
-const REST_OPTIONS = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
+export const REST_OPTIONS = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
-/** Gewichtsauswahl für feste Stufen (Kettlebells, Kurzhanteln) plus freie Eingabe. */
+/** Gewichtsauswahl aus den vorhandenen Stufen (Kettlebells, Kurzhanteln, eigene Geräte) plus freie Eingabe. */
 export function WeightPickerSheet({
   visible,
   onClose,
   options,
   value,
+  last,
+  suggested,
   unit,
   onPick,
   title,
+  following,
+  onFollowingChange,
 }: {
   visible: boolean;
   onClose: () => void;
   options: number[];
   value: number | null;
+  /** Gewicht vom letzten Mal. */
+  last: number | null;
+  suggested: number | null;
   unit: Unit;
   onPick: (kg: number | null) => void;
   title: string;
+  following: boolean;
+  onFollowingChange: (v: boolean) => void;
 }) {
   const [custom, setCustom] = useState('');
+  const is = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs(a - b) < 0.01;
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
+      {(last !== null || suggested !== null) && (
+        <View style={{ marginBottom: spacing.lg }}>
+          <ChipRow>
+            {suggested !== null && <Chip icon="trending-up" label={`Vorschlag ${formatWeight(suggested, unit)}`} selected={is(value, suggested)} onPress={() => onPick(suggested)} />}
+            {last !== null && !is(last, suggested) && <Chip icon="history" label={`Zuletzt ${formatWeight(last, unit)}`} selected={is(value, last)} onPress={() => onPick(last)} />}
+          </ChipRow>
+        </View>
+      )}
+      <AppText variant="label" muted style={{ marginBottom: spacing.sm }}>
+        Meine Gewichte
+      </AppText>
       <ChipRow>
         {options.map((w) => (
-          <Chip
-            key={w}
-            label={formatWeight(w, unit)}
-            selected={value !== null && Math.abs(value - w) < 0.01}
-            onPress={() => onPick(w)}
-          />
+          <Chip key={w} label={formatWeight(w, unit)} selected={is(value, w)} onPress={() => onPick(w)} />
         ))}
       </ChipRow>
-      {options.length === 0 && (
-        <AppText muted>Im aktiven Equipment-Profil sind keine Gewichte hinterlegt.</AppText>
-      )}
-      <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end', marginTop: spacing.lg }}>
+      <ToggleRow label="Folgende Sätze mitändern" hint="Nur offene Sätze ohne oder mit demselben Gewicht" value={following} onChange={onFollowingChange} />
+      <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}>
-          <TextField
-            label={`Anderes Gewicht (${unit})`}
-            keyboardType="decimal-pad"
-            value={custom}
-            onChangeText={setCustom}
-            placeholder="z. B. 18"
-          />
+          <TextField label={`Anderes Gewicht (${unit})`} keyboardType="decimal-pad" value={custom} onChangeText={setCustom} placeholder="z. B. 18" />
         </View>
         <Button
           title="OK"
-          small
+          variant="secondary"
+          disabled={parseDecimal(custom) === null}
           onPress={() => {
-            const n = parseDecimal(custom);
-            if (n !== null) {
-              onPick(fromDisplayWeight(n, unit));
-              setCustom('');
-            }
+            onPick(fromDisplayWeight(parseDecimal(custom)!, unit));
+            setCustom('');
           }}
         />
       </View>
-      <Button title="Gewicht leeren" variant="ghost" small onPress={() => onPick(null)} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm }}>
+        <Button title="Gewicht leeren" variant="ghost" small onPress={() => onPick(null)} />
+        <Button
+          title="Stufen bearbeiten"
+          icon="tune-variant"
+          variant="ghost"
+          small
+          onPress={() => {
+            onClose();
+            router.push('/settings/weights');
+          }}
+        />
+      </View>
     </Sheet>
   );
 }
@@ -145,49 +164,55 @@ export function ExerciseMenuSheet({
   onClose,
   exercise,
   name,
-  canMoveUp,
-  canMoveDown,
+  canReorder,
   linkedWithNext,
   hasNext,
   showPlates,
+  showOneRepMax,
+  canWarmup,
+  initialView = 'main',
   onAction,
 }: {
   visible: boolean;
   onClose: () => void;
   exercise: DraftExercise | undefined;
   name: string;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
+  canReorder: boolean;
   linkedWithNext: boolean;
   hasNext: boolean;
   showPlates: boolean;
+  showOneRepMax: boolean;
+  canWarmup: boolean;
+  /** Direkt eine Unteransicht öffnen (z. B. Pausenzeit über die Karte). */
+  initialView?: 'main' | 'rest' | 'interval';
   onAction: (
     a:
       | { type: 'note'; note: string }
       | { type: 'rest'; seconds: number }
       | { type: 'interval'; config: IntervalConfig | null }
-      | { type: 'superset' | 'up' | 'down' | 'remove' | 'plates' | 'details' },
+      | { type: 'superset' | 'replace' | 'reorder' | 'onerm' | 'warmup' | 'remove' | 'plates' | 'details' },
   ) => void;
 }) {
   const c = useColors();
-  const [view, setView] = useState<'main' | 'rest' | 'note' | 'interval'>('main');
+  const [view, setView] = useState<'main' | 'rest' | 'note' | 'interval'>(initialView);
   const [note, setNote] = useState('');
   const [interval, setIntervalCfg] = useState<IntervalConfig>(DEFAULT_INTERVALS.emom);
   if (!exercise) return null;
-  const close = () => {
-    setView('main');
-    onClose();
-  };
+  // Direkt geöffnete Unteransichten schließen nach der Auswahl, sonst geht es zurück ins Menü.
+  const back = () => (initialView === 'main' ? setView('main') : onClose());
   const num = (v: string, fallback: number) => {
     const n = parseInt(v, 10);
     return Number.isFinite(n) && n > 0 ? n : fallback;
   };
 
   return (
-    <Sheet visible={visible} onClose={close} title={name}>
+    <Sheet visible={visible} onClose={onClose} title={name}>
       {view === 'main' && (
         <>
-          <SheetItem icon="information-outline" label="Übung ansehen" onPress={() => onAction({ type: 'details' })} />
+          <SheetItem icon="swap-horizontal" label="Übung ersetzen" hint="Sätze, Wdh. und Pause bleiben" onPress={() => onAction({ type: 'replace' })} />
+          {canReorder && <SheetItem icon="sort" label="Übungen ordnen" onPress={() => onAction({ type: 'reorder' })} />}
+          {showOneRepMax && <SheetItem icon="trophy-outline" label="1RM & Empfehlungen" hint="Passende Gewichte für dein Ziel" onPress={() => onAction({ type: 'onerm' })} />}
+          {canWarmup && <SheetItem icon="fire" label="Aufwärmsätze einfügen" hint="40 / 60 / 80 % vom Arbeitsgewicht" onPress={() => onAction({ type: 'warmup' })} />}
           <SheetItem
             icon="note-edit-outline"
             label={exercise.note ? 'Notiz bearbeiten' : 'Notiz hinzufügen'}
@@ -220,8 +245,7 @@ export function ExerciseMenuSheet({
             }}
           />
           {showPlates && <SheetItem icon="calculator-variant-outline" label="Scheibenrechner" onPress={() => onAction({ type: 'plates' })} />}
-          {canMoveUp && <SheetItem icon="arrow-up" label="Nach oben" onPress={() => onAction({ type: 'up' })} />}
-          {canMoveDown && <SheetItem icon="arrow-down" label="Nach unten" onPress={() => onAction({ type: 'down' })} />}
+          <SheetItem icon="information-outline" label="Details & Verlauf" onPress={() => onAction({ type: 'details' })} />
           <SheetItem icon="trash-can-outline" label="Übung entfernen" danger onPress={() => onAction({ type: 'remove' })} />
         </>
       )}
@@ -236,12 +260,12 @@ export function ExerciseMenuSheet({
                 selected={exercise.restSeconds === s}
                 onPress={() => {
                   onAction({ type: 'rest', seconds: s });
-                  setView('main');
+                  back();
                 }}
               />
             ))}
           </ChipRow>
-          <Button title="Zurück" variant="ghost" small onPress={() => setView('main')} />
+          <Button title="Zurück" variant="ghost" small onPress={() => back()} />
         </>
       )}
 
@@ -252,7 +276,7 @@ export function ExerciseMenuSheet({
             title="Speichern"
             onPress={() => {
               onAction({ type: 'note', note: note.trim() });
-              setView('main');
+              back();
             }}
           />
         </View>
@@ -311,11 +335,11 @@ export function ExerciseMenuSheet({
           <View style={{ padding: spacing.md, borderRadius: radius.md, backgroundColor: c.surfaceAlt }}>
             <AppText style={{ fontWeight: '700' }}>{describeInterval(interval)}</AppText>
           </View>
-          <Button title="Übernehmen" onPress={() => { onAction({ type: 'interval', config: interval }); setView('main'); }} />
+          <Button title="Übernehmen" onPress={() => { onAction({ type: 'interval', config: interval }); back(); }} />
           {exercise.interval && (
-            <Button title="Intervall-Modus entfernen" variant="danger" onPress={() => { onAction({ type: 'interval', config: null }); setView('main'); }} />
+            <Button title="Intervall-Modus entfernen" variant="danger" onPress={() => { onAction({ type: 'interval', config: null }); back(); }} />
           )}
-          <Button title="Zurück" variant="ghost" small onPress={() => setView('main')} />
+          <Button title="Zurück" variant="ghost" small onPress={() => back()} />
         </View>
       )}
     </Sheet>
