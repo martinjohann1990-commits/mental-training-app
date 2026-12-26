@@ -138,3 +138,9 @@ export function completionRate(h: HabitDef, values: HabitValues, today: string, 
   }
   return Math.round((ok / periods) * 100);
 }
+
+/** „1 Tag“, „3 Tage“, „1 Woche“. */
+export function formatStreak(n: number, unit: string): string {
+  const one: Record<string, string> = { Tage: 'Tag', Wochen: 'Woche' };
+  return `${n} ${n === 1 ? (one[unit] ?? unit) : unit}`;
+}

@@ -4,20 +4,20 @@ import { useCallback, useState } from 'react';
 
 import { readSetting, writeSetting } from '@/db/repo/settings';
 import { workoutStartsQuery } from '@/db/repo/workouts';
-import { shouldRemindBackup } from '@/domain/backup';
+import { parseAutoBackup, shouldRemindBackup } from '@/domain/backup';
 
 const DAY = 86_400_000;
 
 /** Backup-Status und ob die Erinnerung angezeigt werden soll. Aktualisiert sich bei Fokus. */
 export function useBackupReminder() {
   const { data: starts } = useLiveQuery(workoutStartsQuery());
-  const [state, setState] = useState<{ lastBackupAt: number | null; snoozedUntil: number | null; now: number } | null>(null);
+  const [state, setState] = useState<{ autoError: string | null; lastBackupAt: number | null; snoozedUntil: number | null; now: number } | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      void Promise.all([readSetting('lastBackupAt'), readSetting('backupSnoozedUntil')]).then(([last, snooze]) => {
-        if (!cancelled) setState({ lastBackupAt: typeof last === 'number' ? last : null, snoozedUntil: typeof snooze === 'number' ? snooze : null, now: Date.now() });
+      void Promise.all([readSetting('lastBackupAt'), readSetting('backupSnoozedUntil'), readSetting('autoBackup')]).then(([last, snooze, auto]) => {
+        if (!cancelled) setState({ autoError: parseAutoBackup(auto)?.error ?? null, lastBackupAt: typeof last === 'number' ? last : null, snoozedUntil: typeof snooze === 'number' ? snooze : null, now: Date.now() });
       });
       return () => {
         cancelled = true;
@@ -34,5 +34,6 @@ export function useBackupReminder() {
     setState((s) => (s ? { ...s, snoozedUntil: until } : s));
   };
 
-  return { ...result, lastBackupAt: state?.lastBackupAt ?? null, snooze };
+  const autoError = state?.autoError && !(state.snoozedUntil && state.snoozedUntil > state.now) ? state.autoError : null;
+  return { ...result, remind: result.remind || !!autoError, autoError, lastBackupAt: state?.lastBackupAt ?? null, snooze };
 }

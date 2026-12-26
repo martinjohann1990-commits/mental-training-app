@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { allGoalsQuery, markGoalAchieved } from '@/db/repo/goals';
 import type { GoalRow } from '@/db/schema';
@@ -8,6 +8,7 @@ import { evaluateGoal, type GoalEvaluation } from '@/domain/goals';
 import { useBodyData } from './use-body';
 import { useHabits } from './use-habits';
 import { useHistory } from './use-history';
+import { useToday } from './use-today';
 
 export type GoalWithEval = GoalRow & { evaluation: GoalEvaluation };
 
@@ -16,7 +17,7 @@ export function useGoals(): { goals: GoalWithEval[]; loaded: boolean } {
   const history = useHistory();
   const { entries } = useBodyData();
   const { habits } = useHabits();
-  const [now] = useState(() => Date.now());
+  const now = useToday();
 
   const evaluated = useMemo(() => {
     const habitStreaks = new Map(habits.map((h) => [h.id, { current: h.streak.current, unit: h.streak.unit }]));

@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { BarChart, HBarList, StatTile } from '@/components/charts';
-import { AppText, Card, Divider, EmptyState, ListRow, Segmented, SectionHeader } from '@/components/ui';
+import { MuscleGoalsCard } from '@/components/muscle-goals';
+import { AppText, Button, Card, Divider, EmptyState, ListRow, Segmented, SectionHeader } from '@/components/ui';
 import { MUSCLES } from '@/domain/catalog';
 import {
   addWeeks,
@@ -15,9 +16,11 @@ import {
   weeklyBuckets,
   weekStreak,
 } from '@/domain/stats';
-import { formatHours, formatNumber, formatVolume } from '@/domain/units';
+import { formatHours, formatNumber, formatSets, formatVolume } from '@/domain/units';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
 import { useHistory } from '@/hooks/use-history';
+import { useMuscleWeek } from '@/hooks/use-muscle-week';
+import { useToday } from '@/hooks/use-today';
 import { formatPRValue } from '@/lib/format-pr';
 import { useSettings } from '@/stores/settings';
 import { spacing } from '@/theme/colors';
@@ -30,7 +33,8 @@ export default function StatsScreen() {
   const map = useExerciseMap();
   const unit = useSettings((s) => s.unit);
   const [range, setRange] = useState<Range>('12w');
-  const [now] = useState(() => Date.now());
+  const now = useToday();
+  const muscleWeek = useMuscleWeek(now);
   const weeks = RANGE_WEEKS[range];
 
   const data = useMemo(() => {
@@ -78,6 +82,16 @@ export default function StatsScreen() {
         <StatTile label="Serie" value={`${streak} ${streak === 1 ? 'Woche' : 'Wochen'}`} sub="in Folge trainiert" />
       </View>
 
+      <SectionHeader action={muscleWeek.rows.length > 0 ? <Button title="Anpassen" variant="ghost" small onPress={() => router.push('/muscle-goals')} /> : undefined}>Wochenziele Muskeln</SectionHeader>
+      {muscleWeek.rows.length > 0 ? (
+        <MuscleGoalsCard rows={muscleWeek.rows} />
+      ) : (
+        <Card>
+          <AppText muted>Lege fest, wie viele Sätze du pro Woche je Muskelgruppe schaffen willst. Du siehst dann, was noch fehlt.</AppText>
+          <Button title="Wochenziele festlegen" icon="target" variant="secondary" onPress={() => router.push('/muscle-goals')} />
+        </Card>
+      )}
+
       <SectionHeader>Rückblicke</SectionHeader>
       <Card style={{ paddingVertical: spacing.xs }}>
         <ListRow icon="calendar-week" title="Diese Woche" onPress={() => router.push({ pathname: '/review', params: { kind: 'week', offset: '0' } })} />
@@ -103,7 +117,7 @@ export default function StatsScreen() {
           }}
           formatReadout={(i) => {
             const d = new Date(buckets[i].weekStart);
-            return `Woche ab ${d.getDate()}.${d.getMonth() + 1}. · ${buckets[i].workouts} Workouts`;
+            return `Woche ab ${d.getDate()}.${d.getMonth() + 1}. · ${buckets[i].workouts} ${buckets[i].workouts === 1 ? 'Workout' : 'Workouts'}`;
           }}
         />
       </Card>
@@ -116,7 +130,7 @@ export default function StatsScreen() {
           <>
             <HBarList
               rows={muscles.slice(0, 10).map((m) => ({ key: m.muscle, label: MUSCLES[m.muscle], value: m.sets }))}
-              formatValue={(v) => `${formatNumber(v, v % 1 ? 1 : 0)} Sätze`}
+              formatValue={formatSets}
             />
             <AppText variant="caption" muted>
               Hauptmuskel zählt 1 Satz, Hilfsmuskeln je ½.

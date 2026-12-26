@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { setHabitValue } from '@/db/repo/habits';
 import { formatDay, formatMeasure, type MeasureUnit } from '@/domain/body';
 import type { Forecast } from '@/domain/goals';
-import { heatmap, isDayDone } from '@/domain/habits';
+import { formatStreak, heatmap, isDayDone } from '@/domain/habits';
 import { formatWeight, type Unit } from '@/domain/units';
 import type { GoalWithEval } from '@/hooks/use-goals';
 import type { HabitWithStats } from '@/hooks/use-habits';
@@ -30,7 +30,7 @@ export function HabitTodayRow({ h, day }: { h: HabitWithStats; day: string }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const done = h.kind === 'workouts' ? h.streak.doneNow : isDayDone(h, h.todayValue);
-  const streakText = h.streak.current > 0 ? `🔥 ${h.streak.current} ${h.streak.unit}` : null;
+  const streakText = h.streak.current > 0 ? `🔥 ${formatStreak(h.streak.current, h.streak.unit)}` : null;
   const weekly = h.frequency === 'weekly' || h.kind === 'workouts';
 
   const sub = [
@@ -165,7 +165,7 @@ export function formatGoalValue(g: Pick<GoalWithEval, 'type' | 'refId'>, value: 
   if (g.type === 'strength') return formatWeight(value, unit);
   if (g.type === 'bodyweight') return formatMeasure(value, 'kg', unit);
   if (g.type === 'measurement') return formatMeasure(value, measureUnit ?? 'cm', unit);
-  return `${Math.round(value)} ${habitUnit ?? 'Tage'}`;
+  return formatStreak(Math.round(value), habitUnit ?? 'Tage');
 }
 
 export function forecastText(f: Forecast): string {

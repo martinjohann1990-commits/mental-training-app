@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { AutoBackupSection } from '@/components/auto-backup-section';
 import { AppText, Button, Card, Icon, SectionHeader } from '@/components/ui';
 import { readSetting } from '@/db/repo/settings';
 import { formatNumber } from '@/domain/units';
@@ -103,6 +104,8 @@ export default function BackupScreen() {
           ✓ {result}
         </AppText>
       )}
+
+      <AutoBackupSection onBackup={(at) => setLast(at)} />
 
       <SectionHeader>Wiederherstellen</SectionHeader>
       <Button title={busy === 'import' ? 'Lese Datei …' : 'Backup-Datei wählen'} icon="archive-arrow-up-outline" variant="secondary" disabled={!!busy} onPress={() => void doPick()} />

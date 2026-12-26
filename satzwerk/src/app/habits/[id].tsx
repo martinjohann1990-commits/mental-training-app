@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { StatTile } from '@/components/charts';
 import { HabitHeatmap, HabitTodayRow, habitTargetText } from '@/components/habits-goals';
 import { AppText, Button, Card, EmptyState } from '@/components/ui';
-import { completionRate } from '@/domain/habits';
+import { completionRate, formatStreak } from '@/domain/habits';
 import { useHabits } from '@/hooks/use-habits';
 import { spacing } from '@/theme/colors';
 
@@ -24,8 +24,8 @@ export default function HabitDetailScreen() {
         <HabitTodayRow h={h} day={today} />
       </Card>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        <StatTile label="Aktuelle Serie" value={`${h.streak.current} ${h.streak.unit}`} />
-        <StatTile label="Beste Serie" value={`${h.streak.best} ${h.streak.unit}`} />
+        <StatTile label="Aktuelle Serie" value={formatStreak(h.streak.current, h.streak.unit)} />
+        <StatTile label="Beste Serie" value={formatStreak(h.streak.best, h.streak.unit)} />
         <StatTile
           label={weekly ? 'Erfüllt (8 Wochen)' : 'Erfüllt (30 Tage)'}
           value={`${completionRate(h, h.values, today, weekly ? 8 : 30)} %`}

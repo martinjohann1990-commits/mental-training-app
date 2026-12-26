@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { type MuscleGoals, parseMuscleGoals } from '@/domain/muscle-goals';
 import { readAllSettings, writeSetting } from '@/db/repo/settings';
 
 export type Unit = 'kg' | 'lbs';
@@ -19,6 +20,10 @@ type SettingsState = {
   updateRoutineValues: boolean;
   /** Beim Start einer Routine die Gewichte vom letzten Mal eintragen. */
   prefillLast: boolean;
+  /** Eingeklappte Ordner auf der Startseite ('none' = ohne Ordner). */
+  collapsedFolders: string[];
+  /** Arbeitssätze pro Woche je Muskelgruppe. */
+  muscleGoals: MuscleGoals;
   load: () => Promise<void>;
   setUnit: (unit: Unit) => void;
   setTheme: (theme: ThemePreference) => void;
@@ -28,12 +33,14 @@ type SettingsState = {
   setDefaultRest: (seconds: number) => void;
   setUpdateRoutineValues: (on: boolean) => void;
   setPrefillLast: (on: boolean) => void;
+  toggleFolder: (id: string) => void;
+  setMuscleGoals: (goals: MuscleGoals) => void;
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? (value as T) : fallback;
 
-export const useSettings = create<SettingsState>((set) => ({
+export const useSettings = create<SettingsState>((set, get) => ({
   loaded: false,
   unit: 'kg',
   theme: 'dark',
@@ -43,6 +50,8 @@ export const useSettings = create<SettingsState>((set) => ({
   defaultRest: 90,
   updateRoutineValues: false,
   prefillLast: true,
+  collapsedFolders: [],
+  muscleGoals: {},
   load: async () => {
     const s = await readAllSettings();
     set({
@@ -55,6 +64,8 @@ export const useSettings = create<SettingsState>((set) => ({
       defaultRest: typeof s.defaultRest === 'number' && s.defaultRest >= 0 ? s.defaultRest : 90,
       updateRoutineValues: s.updateRoutineValues === true,
       prefillLast: s.prefillLast !== false,
+      collapsedFolders: Array.isArray(s.collapsedFolders) ? s.collapsedFolders.filter((f): f is string => typeof f === 'string') : [],
+      muscleGoals: parseMuscleGoals(s.muscleGoals),
     });
   },
   setUnit: (unit) => {
@@ -84,6 +95,16 @@ export const useSettings = create<SettingsState>((set) => ({
   setPrefillLast: (prefillLast) => {
     set({ prefillLast });
     void writeSetting('prefillLast', prefillLast);
+  },
+  toggleFolder: (id) => {
+    const closed = get().collapsedFolders;
+    const collapsedFolders = closed.includes(id) ? closed.filter((f) => f !== id) : [...closed, id];
+    set({ collapsedFolders });
+    void writeSetting('collapsedFolders', collapsedFolders);
+  },
+  setMuscleGoals: (muscleGoals) => {
+    set({ muscleGoals });
+    void writeSetting('muscleGoals', muscleGoals);
   },
   setUpdateRoutineValues: (updateRoutineValues) => {
     set({ updateRoutineValues });

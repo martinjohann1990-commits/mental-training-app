@@ -73,7 +73,7 @@ describe('Startseite', () => {
     const single = [ex('a', Array(5).fill(s(1, 1))), ex('b', Array(5).fill(s(1, 1)))];
     const grouped = single.map((e) => ({ ...e, supersetGroup: 1 }));
     expect(estimateMinutes(single)).toBe(20);
-    expect(estimateMinutes(grouped)).toBeLessThan(estimateMinutes(single));
+    expect(estimateMinutes(grouped)).toBeLessThan(estimateMinutes(single)!);
   });
   it('nextRoutine: reihum im zuletzt genutzten Plan', () => {
     const r = [

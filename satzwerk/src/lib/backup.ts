@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 
 import { getSqlite } from '@/db/client';
 import { allHabitsQuery, type HabitInput, updateHabit } from '@/db/repo/habits';
-import { writeSetting } from '@/db/repo/settings';
+import { deleteSetting, readSetting, writeSetting } from '@/db/repo/settings';
 import {
   BACKUP_TABLES,
   type BackupCheck,
@@ -22,7 +22,7 @@ import {
   validateBackup,
 } from '@/domain/backup';
 
-import { readStoredFile, writeStoredFile } from './photo-storage';
+import { readStoredFile, storedFileSize, writeStoredFile } from './photo-storage';
 
 async function schemaVersion(): Promise<number> {
   try {
@@ -33,10 +33,11 @@ async function schemaVersion(): Promise<number> {
   }
 }
 
-export type ExportResult = { fileName: string; bytes: number; counts: { tables: number; rows: number; media: number; missingMedia: number } };
+type BackupCounts = { tables: number; rows: number; media: number; missingMedia: number };
+export type ExportResult = { fileName: string; bytes: number; counts: BackupCounts };
 
-/** Erstellt die ZIP-Sicherung und öffnet das Teilen-Menü (Web: Download). */
-export async function exportBackup(): Promise<ExportResult> {
+/** Packt alle Daten und Fotos. Sind die Medien größer als `maxMedia`, enthält die Datei nur die Daten. */
+export async function createBackupZip(now: number, maxMedia = Infinity): Promise<{ zip: Uint8Array; counts: BackupCounts; withoutMedia: boolean }> {
   const sqlite = getSqlite();
   const tables: Partial<Record<BackupTable, Row[]>> = {};
   let rows = 0;
@@ -46,12 +47,13 @@ export async function exportBackup(): Promise<ExportResult> {
     tables[t] = list;
     rows += list.length;
   }
-  const now = Date.now();
   const data = buildBackup(tables, await schemaVersion(), now);
   const files: Zippable = { 'data.json': strToU8(JSON.stringify(data)) };
+  const refs = mediaRefs(tables);
+  const withoutMedia = refs.length > 0 && maxMedia !== Infinity && refs.reduce((sum, name) => sum + storedFileSize(name), 0) > maxMedia;
   let media = 0;
   let missingMedia = 0;
-  for (const name of mediaRefs(tables)) {
+  for (const name of withoutMedia ? [] : refs) {
     const bytes = await readStoredFile(name);
     if (bytes) {
       // Fotos/Videos sind bereits komprimiert → unkomprimiert speichern (schneller).
@@ -61,7 +63,13 @@ export async function exportBackup(): Promise<ExportResult> {
       missingMedia += 1;
     }
   }
-  const zip = zipSync(files, { level: 6 });
+  return { zip: zipSync(files, { level: 6 }), counts: { tables: BACKUP_TABLES.length, rows, media, missingMedia }, withoutMedia };
+}
+
+/** Erstellt die ZIP-Sicherung und öffnet das Teilen-Menü (Web: Download). */
+export async function exportBackup(): Promise<ExportResult> {
+  const now = Date.now();
+  const { zip, counts } = await createBackupZip(now);
   const fileName = backupFileName(now);
 
   if (Platform.OS === 'web') {
@@ -81,7 +89,7 @@ export async function exportBackup(): Promise<ExportResult> {
     }
   }
   await writeSetting('lastBackupAt', now);
-  return { fileName, bytes: zip.length, counts: { tables: BACKUP_TABLES.length, rows, media, missingMedia } };
+  return { fileName, bytes: zip.length, counts };
 }
 
 export type LoadedBackup = { check: BackupCheck; files: Record<string, Uint8Array>; fileName: string };
@@ -117,6 +125,8 @@ export async function pickBackup(): Promise<LoadedBackup | null> {
 /** Ersetzt ALLE Daten durch die Sicherung. Danach sollte die App neu geladen werden. */
 export async function restoreBackup(data: BackupData, files: Record<string, Uint8Array>): Promise<void> {
   const sqlite = getSqlite();
+  // Die Ordnerfreigabe gilt nur für dieses Gerät und darf nicht aus der Sicherung kommen.
+  const autoBackup = await readSetting('autoBackup');
   await sqlite.execAsync('PRAGMA foreign_keys = OFF;');
   try {
     await sqlite.withTransactionAsync(async () => {
@@ -137,6 +147,8 @@ export async function restoreBackup(data: BackupData, files: Record<string, Uint
   } finally {
     await sqlite.execAsync('PRAGMA foreign_keys = ON;');
   }
+  if (autoBackup) await writeSetting('autoBackup', autoBackup);
+  else await deleteSetting('autoBackup');
   for (const [path, bytes] of Object.entries(files)) {
     if (path.startsWith('photos/')) writeStoredFile(path.slice('photos/'.length), bytes);
   }

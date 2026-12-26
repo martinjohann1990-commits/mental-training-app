@@ -5,7 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { StatTile } from '@/components/charts';
 import { AppText, Card, Divider, Icon, ListRow, SectionHeader } from '@/components/ui';
 import { addMonths, addWeeks, PR_LABELS, percentChange, startOfMonth, startOfWeek, summarizePeriod, type PeriodSummary } from '@/domain/stats';
-import { formatHours, formatNumber, formatVolume } from '@/domain/units';
+import { formatHours, formatNumber, formatSets, formatVolume } from '@/domain/units';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
 import { useHistory } from '@/hooks/use-history';
 import { formatPRValue } from '@/lib/format-pr';
@@ -143,7 +143,7 @@ export default function ReviewScreen() {
                       {i + 1}.
                     </AppText>
                     <AppText style={{ flex: 1 }}>{map.get(t.exerciseId)?.name ?? 'Übung'}</AppText>
-                    <AppText muted>{t.sets} Sätze</AppText>
+                    <AppText muted>{formatSets(t.sets)}</AppText>
                   </View>
                 ))}
               </Card>

@@ -245,6 +245,28 @@ export function ToggleRow({
   );
 }
 
+export function Stepper({ value, onChange, label, max = Infinity }: { value: number; onChange: (n: number) => void; label: string; max?: number }) {
+  const c = useColors();
+  const btn = (icon: IconName, action: string, next: number) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${action}`}
+      hitSlop={6}
+      disabled={next === value}
+      onPress={() => onChange(next)}
+      style={{ width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceAlt, opacity: next === value ? 0.4 : 1 }}>
+      <Icon name={icon} size={18} />
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      {btn('minus', 'verringern', Math.max(0, value - 1))}
+      <AppText style={{ minWidth: 28, textAlign: 'center', fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</AppText>
+      {btn('plus', 'erhöhen', Math.min(max, value + 1))}
+    </View>
+  );
+}
+
 export function Segmented<T extends string>({
   options,
   value,

@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -7,6 +6,7 @@ import type { RoutineRow } from '@/db/schema';
 import { estimateMinutes } from '@/domain/routine-plan';
 import { startOfWeek, weekStreak } from '@/domain/stats';
 import { formatDuration } from '@/domain/units';
+import { useToday } from '@/hooks/use-today';
 import { useActiveWorkout } from '@/stores/active-workout';
 import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
@@ -19,7 +19,7 @@ const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 /** Diese Woche auf einen Blick: Trainingstage und Wochenserie. */
 export function WeekStrip({ starts }: { starts: number[] }) {
   const c = useColors();
-  const [now] = useState(() => Date.now());
+  const now = useToday();
   const monday = startOfWeek(now);
   const dayAt = (i: number) => {
     const d = new Date(monday);
@@ -34,7 +34,7 @@ export function WeekStrip({ starts }: { starts: number[] }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${count} Workouts diese Woche, Serie ${streak} Wochen. Zum Verlauf`}
+      accessibilityLabel={`${count} ${count === 1 ? 'Workout' : 'Workouts'} diese Woche, Serie ${streak} ${streak === 1 ? 'Woche' : 'Wochen'}. Zum Verlauf`}
       onPress={() => router.push('/history')}
       style={[styles.panel, { backgroundColor: c.surface, borderColor: c.border }]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -91,19 +91,21 @@ export function HeroCard({ label, title, subtitle, action, onPress }: { label: s
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${action}: ${title}`} onPress={onPress} style={({ pressed }) => [styles.hero, { opacity: pressed ? 0.85 : 1 }]}>
       <AccentGradient />
-      <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="caption" style={{ color: ink, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8 }}>
-          {label}
-        </AppText>
-        <AppText variant="title" numberOfLines={2} style={{ color: ink }}>
-          {title}
-        </AppText>
-        <AppText variant="caption" numberOfLines={2} style={{ color: ink, fontWeight: '600' }}>
-          {subtitle}
-        </AppText>
-      </View>
-      <View style={[styles.heroButton, { backgroundColor: ink }]}>
-        <Icon name="play" size={28} color="#FF8A3D" />
+      <View style={styles.heroContent}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="caption" style={{ color: ink, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8 }}>
+            {label}
+          </AppText>
+          <AppText variant="title" numberOfLines={2} style={{ color: ink }}>
+            {title}
+          </AppText>
+          <AppText variant="caption" numberOfLines={2} style={{ color: ink, fontWeight: '600' }}>
+            {subtitle}
+          </AppText>
+        </View>
+        <View style={[styles.heroButton, { backgroundColor: ink }]}>
+          <Icon name="play" size={28} color="#FF8A3D" />
+        </View>
       </View>
     </Pressable>
   );
@@ -133,9 +135,10 @@ export function lastDoneText(at: number | undefined, now: number): string {
   return days <= 0 ? 'heute gemacht' : days === 1 ? 'gestern' : `vor ${days} Tagen`;
 }
 
-export function routineFacts(r: RoutineRow, lastAt: number | undefined, now: number): string {
+export function routineFacts(r: RoutineRow, lastAt: number | undefined, now: number, isCardio?: (exerciseId: string) => boolean): string {
   if (r.exercises.length === 0) return 'Noch keine Übungen';
-  return `${r.exercises.length} ${r.exercises.length === 1 ? 'Übung' : 'Übungen'} · ca. ${estimateMinutes(r.exercises)} min · ${lastDoneText(lastAt, now)}`;
+  const minutes = estimateMinutes(r.exercises, isCardio);
+  return [`${r.exercises.length} ${r.exercises.length === 1 ? 'Übung' : 'Übungen'}`, minutes && `ca. ${minutes} min`, lastDoneText(lastAt, now)].filter(Boolean).join(' · ');
 }
 
 export function RoutineCard({ r, names, facts, onStart, onMenu }: { r: RoutineRow; names: string; facts: string; onStart: () => void; onMenu: () => void }) {
@@ -178,7 +181,9 @@ export function RoutineCard({ r, names, facts, onStart, onMenu }: { r: RoutineRo
 const styles = StyleSheet.create({
   panel: { borderRadius: radius.lg, borderWidth: 1, padding: spacing.lg, gap: spacing.md },
   day: { width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  hero: { borderRadius: radius.lg, padding: spacing.lg, minHeight: 116, flexDirection: 'row', alignItems: 'center', gap: spacing.md, overflow: 'hidden' },
+  // Kein Innenabstand an der Karte selbst: Android rechnet „100 %“ des Verlaufs sonst abzüglich des Abstands.
+  hero: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#F8702A' },
+  heroContent: { minHeight: 116, padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroButton: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   routine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: radius.lg, borderWidth: 1, padding: spacing.lg, paddingRight: spacing.md },
   play: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },

@@ -73,6 +73,17 @@ export async function readStoredFile(stored: string): Promise<Uint8Array | null>
   }
 }
 
+/** Größe einer gespeicherten Datei in Bytes (0, wenn sie fehlt). */
+export function storedFileSize(stored: string): number {
+  if (Platform.OS === 'web' || stored.includes(':')) return 0;
+  try {
+    const f = new File(photoDir(), stored);
+    return f.exists ? (f.size ?? 0) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Schreibt eine Datei in den privaten Medienordner (beim Wiederherstellen). */
 export function writeStoredFile(stored: string, bytes: Uint8Array): void {
   if (Platform.OS === 'web' || stored.includes(':') || stored.includes('/')) return;

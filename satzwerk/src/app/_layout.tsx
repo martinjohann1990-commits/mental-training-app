@@ -3,7 +3,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppText } from '@/components/ui';
@@ -12,6 +12,7 @@ import { seedDatabase } from '@/db/seed';
 import { AppLockOverlay } from '@/components/lock-gate';
 import { SnackbarHost } from '@/components/snackbar';
 import { RestHost } from '@/components/workout/rest-host';
+import { runAutoBackupIfDue } from '@/lib/auto-backup';
 import { initRestAlerts } from '@/lib/rest-alerts';
 import { initSounds } from '@/lib/sounds';
 import { subscribeAutoLock } from '@/stores/app-lock';
@@ -59,6 +60,20 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready || error) SplashScreen.hideAsync().catch(() => {});
   }, [ready, error]);
+
+  // Automatisches Backup: kurz nach dem Öffnen bzw. Zurückkehren, damit die Startseite zuerst steht.
+  useEffect(() => {
+    if (!ready) return;
+    let timer = setTimeout(() => void runAutoBackupIfDue(), 4000);
+    const sub = AppState.addEventListener('change', (state) => {
+      clearTimeout(timer);
+      if (state === 'active') timer = setTimeout(() => void runAutoBackupIfDue(), 4000);
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [ready]);
 
   if (error) {
     return (
@@ -114,6 +129,7 @@ export default function RootLayout() {
           <Stack.Screen name="workout/finish" options={{ title: 'Workout abschließen', presentation: 'modal' }} />
           <Stack.Screen name="workout/edit" options={{ title: 'Workout bearbeiten' }} />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
+          <Stack.Screen name="muscle-goals" options={{ title: 'Wochenziele Muskeln' }} />
           <Stack.Screen name="review" options={{ title: 'Rückblick' }} />
           <Stack.Screen name="body/index" options={{ title: 'Körper' }} />
           <Stack.Screen name="body/measure" options={{ title: 'Messung', presentation: 'modal' }} />

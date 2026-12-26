@@ -1,8 +1,11 @@
 /** Hilfen für die Startseite: geschätzte Dauer und nächste Routine im Wechsel. */
 import type { RoutineExerciseData } from './routine';
 
-/** Grobe Dauer in Minuten: Satz ≈ 40 s + Pause; Supersätze pausieren nur einmal pro Runde. */
-export function estimateMinutes(exercises: RoutineExerciseData[]): number {
+/**
+ * Grobe Dauer in Minuten: Satz ≈ 40 s + Pause; Supersätze pausieren nur einmal pro Runde.
+ * null, wenn es nichts zu schätzen gibt (z. B. nur Ausdauer ohne eingetragene Dauer).
+ */
+export function estimateMinutes(exercises: RoutineExerciseData[], isCardio: (exerciseId: string) => boolean = () => false): number | null {
   let sec = 0;
   exercises.forEach((e, i) => {
     if (e.interval) {
@@ -10,8 +13,12 @@ export function estimateMinutes(exercises: RoutineExerciseData[]): number {
       return;
     }
     const lastOfGroup = e.supersetGroup === null || exercises[i + 1]?.supersetGroup !== e.supersetGroup;
-    for (const s of e.sets) sec += (s.duration ?? 40) + (lastOfGroup ? e.restSeconds : 10);
+    for (const s of e.sets) {
+      if (s.duration === null && (isCardio(e.exerciseId) || (s.reps === null && s.repsRight === null && s.weight === null && exercises.length === 1))) continue;
+      sec += (s.duration ?? 40) + (lastOfGroup ? e.restSeconds : 10);
+    }
   });
+  if (sec === 0) return null;
   return Math.max(5, Math.round(sec / 60 / 5) * 5);
 }
 

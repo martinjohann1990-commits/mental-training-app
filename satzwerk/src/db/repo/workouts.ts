@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, sql } from 'drizzle-orm';
 
 import type { LastSets } from '@/domain/routine';
 import type { DraftExercise, SetType, SetValues, WorkoutDraft } from '@/domain/workout';
@@ -279,3 +279,16 @@ export async function lastRoutineSets(routineId: string, since: number): Promise
 
 /** Nur die Startzeiten aller Workouts (leichtgewichtig, z. B. für Trainingsfrequenz-Gewohnheiten). */
 export const workoutStartsQuery = () => db.select({ startedAt: workouts.startedAt }).from(workouts);
+
+/** Welche Übungen kommen in welchem Workout vor? (für die Suche im Verlauf) */
+export const workoutExerciseIdsQuery = () =>
+  db.select({ workoutId: workoutExercises.workoutId, exerciseId: workoutExercises.exerciseId }).from(workoutExercises).orderBy(asc(workoutExercises.position));
+
+/** Sätze ab einem Zeitpunkt, nur was für die Zählung je Muskelgruppe nötig ist. */
+export const setsSinceQuery = (since: number) =>
+  db
+    .select({ exerciseId: workoutExercises.exerciseId, type: workoutSets.type })
+    .from(workoutSets)
+    .innerJoin(workoutExercises, eq(workoutSets.workoutExerciseId, workoutExercises.id))
+    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
+    .where(gte(workouts.startedAt, new Date(since)));

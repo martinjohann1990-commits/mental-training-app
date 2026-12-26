@@ -93,3 +93,16 @@ export async function renameFolder(id: string, name: string): Promise<void> {
 export async function deleteFolder(id: string): Promise<void> {
   await db.delete(routineFolders).where(eq(routineFolders.id, id));
 }
+
+/** Reihenfolge (und Ordner) aller Routinen speichern. Zählt nicht als geänderte Vorgabe. */
+export async function saveRoutineOrder(list: { id: string; folderId: string | null }[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const [sort, r] of list.entries()) await tx.update(routines).set({ sort, folderId: r.folderId }).where(eq(routines.id, r.id));
+  });
+}
+
+export async function saveFolderOrder(ids: string[]): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const [sort, id] of ids.entries()) await tx.update(routineFolders).set({ sort }).where(eq(routineFolders.id, id));
+  });
+}

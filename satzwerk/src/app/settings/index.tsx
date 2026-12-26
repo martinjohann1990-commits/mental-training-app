@@ -12,7 +12,8 @@ import { useSettings } from '@/stores/settings';
 import { spacing } from '@/theme/colors';
 
 export default function SettingsScreen() {
-  const { unit, theme, setUnit, setTheme, appLock, setAppLock, restSound, setRestSound, defaultRest, setDefaultRest, prefillLast, setPrefillLast } = useSettings();
+  const { unit, theme, setUnit, setTheme, appLock, setAppLock, restSound, setRestSound, defaultRest, setDefaultRest, prefillLast, setPrefillLast, muscleGoals } = useSettings();
+  const goalCount = Object.keys(muscleGoals).length;
   const active = useActiveEquipment();
   const list = (w: number[]) => (w.length > 4 ? `${formatDecimal(w[0])}–${formatDecimal(w[w.length - 1])} kg (${w.length})` : `${w.map(formatDecimal).join(', ')} kg`);
   const db = active ? dumbbellWeights(active.config.dumbbells) : [];
@@ -28,6 +29,13 @@ export default function SettingsScreen() {
           title="Mein Equipment"
           subtitle={active ? `Aktives Profil: ${active.name}` : undefined}
           onPress={() => router.push('/settings/equipment')}
+        />
+        <Divider />
+        <ListRow
+          icon="target"
+          title="Wochenziele Muskeln"
+          subtitle={goalCount ? `Ziele für ${goalCount} ${goalCount === 1 ? 'Muskelgruppe' : 'Muskelgruppen'}` : 'Sätze pro Woche je Muskelgruppe'}
+          onPress={() => router.push('/muscle-goals')}
         />
         <Divider />
         <ToggleRow label="Letzte Gewichte vorausfüllen" hint="Beim Start einer Routine stehen die Gewichte vom letzten Mal schon drin" value={prefillLast} onChange={setPrefillLast} />
@@ -100,7 +108,7 @@ export default function SettingsScreen() {
 
       <SectionHeader>Daten</SectionHeader>
       <Card style={{ paddingVertical: spacing.xs }}>
-        <ListRow icon="archive-outline" title="Backup & Wiederherstellung" subtitle="Alle Daten und Fotos als ZIP" onPress={() => router.push('/settings/backup')} />
+        <ListRow icon="archive-outline" title="Backup & Wiederherstellung" subtitle="Alle Daten und Fotos als ZIP, auch automatisch" onPress={() => router.push('/settings/backup')} />
       </Card>
 
       <View style={{ height: 24 }} />

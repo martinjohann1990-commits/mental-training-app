@@ -54,8 +54,15 @@ export function formatVolume(kg: number, unit: Unit): string {
   return `${formatNumber(v)} ${unit}`;
 }
 
+/** Workout-Dauer kompakt in Minuten: "68 min". */
+export function formatMinutes(totalSeconds: number): string {
+  return `${formatNumber(Math.max(1, Math.round(totalSeconds / 60)))} min`;
+}
+
 export function formatHours(totalSeconds: number): string {
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.round((totalSeconds % 3600) / 60);
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
 }
+
+export const formatSets = (n: number): string => `${formatNumber(n, n % 1 ? 1 : 0)} ${n === 1 ? 'Satz' : 'Sätze'}`;

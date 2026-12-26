@@ -1,12 +1,12 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, View } from 'react-native';
 
 import { FormScrollView, KeyboardScreen } from '@/components/form-scroll';
 import { EQUIPMENT_ICONS } from '@/components/icons';
 import { Sheet } from '@/components/sheet';
-import { AppText, Button, Card, Divider, EmptyState, Icon, SectionHeader, TextField, ToggleRow } from '@/components/ui';
+import { AppText, Button, Card, Divider, EmptyState, Icon, SectionHeader, Stepper, TextField, ToggleRow } from '@/components/ui';
 import { DumbbellStock, KettlebellStock } from '@/components/weight-stock';
 import { createCustomEquipment, customEquipmentQuery, deleteCustomEquipment, parseWeightList, updateCustomEquipment } from '@/db/repo/custom-equipment';
 import { allProfilesQuery, deleteProfile, saveProfile } from '@/db/repo/equipment';
@@ -19,7 +19,7 @@ import { confirmAction } from '@/lib/confirm';
 import { goBack } from '@/lib/navigation';
 import { useSettings } from '@/stores/settings';
 import { showSnack } from '@/stores/snackbar';
-import { radius, spacing } from '@/theme/colors';
+import { spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
 function NumberField({
@@ -53,27 +53,6 @@ function NumberField({
           else onChange(n);
         }}
       />
-    </View>
-  );
-}
-
-function Stepper({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
-  const c = useColors();
-  return (
-    <View style={styles.stepper}>
-      <Pressable
-        accessibilityLabel={`${label} verringern`}
-        onPress={() => onChange(Math.max(0, value - 1))}
-        style={[styles.stepBtn, { backgroundColor: c.surfaceAlt }]}>
-        <Icon name="minus" size={18} />
-      </Pressable>
-      <AppText style={{ minWidth: 28, textAlign: 'center', fontWeight: '700' }}>{value}</AppText>
-      <Pressable
-        accessibilityLabel={`${label} erhöhen`}
-        onPress={() => onChange(value + 1)}
-        style={[styles.stepBtn, { backgroundColor: c.surfaceAlt }]}>
-        <Icon name="plus" size={18} />
-      </Pressable>
     </View>
   );
 }
@@ -333,8 +312,3 @@ function ProfileForm({
       </KeyboardScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  stepBtn: { width: 34, height: 34, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-});

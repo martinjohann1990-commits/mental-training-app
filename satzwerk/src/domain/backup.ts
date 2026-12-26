@@ -137,3 +137,63 @@ export function backupFileName(now: number): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `satzwerk-backup-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.zip`;
 }
+
+// ── Automatische Sicherung ────────────────────────────────────
+
+export type AutoBackupEvery = 'day' | 'week';
+export type AutoBackupConfig = {
+  /** Vom Nutzer gewählter Ordner (dauerhafte Freigabe durch Android). */
+  uri: string;
+  every: AutoBackupEvery;
+  /** Selbst angelegte Dateien, älteste zuerst. Nur diese werden aufgeräumt. */
+  files: string[];
+  lastAt: number | null;
+  lastTryAt: number | null;
+  error: string | null;
+  /** Die letzte Sicherung enthielt keine Fotos, weil sie zu groß sind. */
+  withoutMedia: boolean;
+};
+
+export const AUTO_BACKUP_KEEP = 5;
+/** Mehr Fotos/Videos würden die App beim Packen spürbar anhalten. */
+export const AUTO_BACKUP_MAX_MEDIA = 40_000_000;
+export const AUTO_BACKUP_PREFIX = 'satzwerk-auto-';
+
+export function parseAutoBackup(raw: unknown): AutoBackupConfig | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.uri !== 'string' || !o.uri) return null;
+  const time = (v: unknown) => (typeof v === 'number' ? v : null);
+  return {
+    uri: o.uri,
+    every: o.every === 'day' ? 'day' : 'week',
+    files: Array.isArray(o.files) ? o.files.filter((f): f is string => typeof f === 'string') : [],
+    lastAt: time(o.lastAt),
+    lastTryAt: time(o.lastTryAt),
+    error: typeof o.error === 'string' ? o.error : null,
+    withoutMedia: o.withoutMedia === true,
+  };
+}
+
+/** Fällig nach Kalendertagen; ein abgebrochener oder fehlgeschlagener Versuch wird erst am nächsten Tag wiederholt. */
+export function autoBackupDue(cfg: AutoBackupConfig, now: number): boolean {
+  const days = (since: number) => Math.round((new Date(now).setHours(12, 0, 0, 0) - new Date(since).setHours(12, 0, 0, 0)) / DAY);
+  if (cfg.lastTryAt !== null && days(cfg.lastTryAt) === 0) return false;
+  return cfg.lastAt === null || Math.abs(days(cfg.lastAt)) >= (cfg.every === 'day' ? 1 : 7);
+}
+
+export function autoBackupFileName(now: number): string {
+  const d = new Date(now);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return backupFileName(now).replace('satzwerk-backup-', AUTO_BACKUP_PREFIX).replace('.zip', `-${pad(d.getHours())}${pad(d.getMinutes())}.zip`);
+}
+
+/** Lesbarer Ordnername aus der Android-Ordneradresse, z. B. „Documents/Satzwerk“. */
+export function folderLabel(uri: string): string {
+  try {
+    const last = decodeURIComponent(uri.replace(/\/+$/, '').split('/').pop() ?? '');
+    return last.replace(/^[^:]*:/, '') || 'Gewählter Ordner';
+  } catch {
+    return 'Gewählter Ordner';
+  }
+}

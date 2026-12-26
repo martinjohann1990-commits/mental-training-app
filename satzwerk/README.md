@@ -67,6 +67,11 @@ Workout-Tracker für Android (Expo / React Native). Spezifikation: [`../SPEC.md`
 - **Letzte Gewichte vorausfüllen:** Beim Start einer Routine stehen die Gewichte aus dem letzten Workout *dieser* Routine drin; die Wdh. der Routine bleiben als Ziel. Nach einer Änderung an der Routine gelten zuerst deren Werte (`routines.updatedAt`). Abschaltbar in den Einstellungen.
 - **Rekorde live:** Pokal und Hinweis direkt beim Abhaken (`src/domain/live-records.ts`).
 - **Vorschläge nur mit vorhandenen Gewichten:** Fehlt das letzte Gewicht in „Meine Gewichte“, wird auf eine vorhandene Stufe mit gleichwertigen Wdh. ausgewichen.
+- **Wochenziele je Muskelgruppe:** Sätze pro Woche mit Fortschritt auf Startseite und Statistik (`src/domain/muscle-goals.ts`, `src/app/muscle-goals.tsx`). Hauptmuskel zählt 1, Hilfsmuskeln ½.
+- **Routinen ordnen:** Eingeklappte Ordner bleiben zu; Reihenfolge von Routinen (auch zwischen Ordnern) und Ordnern per Ziehen (`src/components/routine-order-sheet.tsx`). „Als Nächstes“ folgt dieser Reihenfolge.
+- **Übungsseite:** Reiter „Fortschritt“ (1RM, Diagramm, Bestwerte) und „Ausführung & Info“.
+- **Verlauf:** Suche nach Workout, Übung, Notiz und Monat (`src/domain/workout-search.ts`), Dauer in Minuten.
+- **Automatisches Backup:** täglich oder wöchentlich in einen selbst gewählten Ordner auf dem Handy, die letzten 5 bleiben (`src/lib/auto-backup.ts`). Fotos über 40 MB werden dabei ausgelassen, dann erinnert die App weiter an ein manuelles Backup.
 
 ## APK / Updates
 - APK-Builds über EAS (`eas.json`, Profil `preview`), Projekt: https://expo.dev/accounts/martinjo90/projects/satzwerk

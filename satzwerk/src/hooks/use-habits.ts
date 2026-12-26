@@ -1,11 +1,13 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 import { allHabitLogsQuery, allHabitsQuery } from '@/db/repo/habits';
 import { workoutStartsQuery } from '@/db/repo/workouts';
 import type { HabitRow } from '@/db/schema';
 import { dayKey } from '@/domain/body';
 import { type HabitValues, streakInfo, type StreakInfo } from '@/domain/habits';
+
+import { useToday } from './use-today';
 
 export type HabitWithStats = HabitRow & { values: HabitValues; streak: StreakInfo; todayValue: number };
 
@@ -14,7 +16,7 @@ export function useHabits(): { habits: HabitWithStats[]; today: string; loaded: 
   const { data: habits, updatedAt } = useLiveQuery(allHabitsQuery());
   const { data: logs } = useLiveQuery(allHabitLogsQuery());
   const { data: starts } = useLiveQuery(workoutStartsQuery());
-  const [today] = useState(() => dayKey(Date.now()));
+  const today = dayKey(useToday());
 
   const result = useMemo(() => {
     const workoutDays: HabitValues = new Map();

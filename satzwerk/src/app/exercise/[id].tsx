@@ -1,16 +1,18 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Platform, ScrollView, View } from 'react-native';
 
 import { ExerciseMedia } from '@/components/exercise-media';
 import { ExerciseProgress } from '@/components/exercise-progress';
 import { equipmentIcon } from '@/components/icons';
-import { AppText, Button, Card, Chip, ChipRow, EmptyState, ListRow, SectionHeader } from '@/components/ui';
+import { AppText, Button, Card, Chip, ChipRow, EmptyState, ListRow, SectionHeader, Segmented } from '@/components/ui';
 import { allExercisesQuery, archiveExercise } from '@/db/repo/exercises';
 import { LOGGING_TYPES, MUSCLES } from '@/domain/catalog';
 import { canPerform } from '@/domain/equipment';
 import { useActiveEquipment } from '@/hooks/use-equipment';
 import { useEquipmentCatalog } from '@/hooks/use-equipment-catalog';
+import { useHistory } from '@/hooks/use-history';
 import { goBack } from '@/lib/navigation';
 import { spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
@@ -33,6 +35,10 @@ export default function ExerciseDetailScreen() {
   const { label: equipmentLabel } = useEquipmentCatalog();
   const c = useColors();
   const ex = all.find((e) => e.id === id);
+  const history = useHistory();
+  const [tab, setTab] = useState<'progress' | 'info' | null>(null);
+  // Ohne Trainingsdaten ist die Anleitung hilfreicher als ein leerer Verlauf.
+  const view = tab ?? (history?.sets.some((s) => s.exerciseId === id) ? 'progress' : 'info');
 
   if (!ex) {
     return <EmptyState icon="alert-circle-outline" title="Übung nicht gefunden" />;
@@ -46,6 +52,24 @@ export default function ExerciseDetailScreen() {
       <Stack.Screen options={{ title: ex.isCustom ? 'Eigene Übung' : 'Übung' }} />
       <AppText variant="title">{ex.name}</AppText>
 
+      <AppText muted style={{ marginTop: -spacing.sm }}>
+        {[MUSCLES[ex.primaryMuscle], ex.equipment.length ? ex.equipment.map(equipmentLabel).join(', ') : 'Körpergewicht'].join(' · ')}
+      </AppText>
+      {history && (
+        <Segmented
+          options={[
+            { value: 'progress', label: 'Fortschritt' },
+            { value: 'info', label: 'Ausführung & Info' },
+          ]}
+          value={view}
+          onChange={setTab}
+        />
+      )}
+
+      {history && view === 'progress' && <ExerciseProgress history={history} exerciseId={ex.id} loggingType={ex.loggingType} equipment={ex.equipment} />}
+
+      {history && view === 'info' && (
+        <>
       <Card>
         <AppText variant="label" muted>
           Hauptmuskel
@@ -114,8 +138,8 @@ export default function ExerciseDetailScreen() {
       ) : null}
 
       <ExerciseMedia exerciseId={ex.id} mediaUri={ex.mediaUri} />
-
-      <ExerciseProgress exerciseId={ex.id} loggingType={ex.loggingType} equipment={ex.equipment} />
+        </>
+      )}
 
       {ex.isCustom && (
         <View style={{ gap: spacing.sm, marginTop: spacing.md }}>

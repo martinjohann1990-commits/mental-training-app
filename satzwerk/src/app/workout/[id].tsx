@@ -9,7 +9,7 @@ import { createRoutine } from '@/db/repo/routines';
 import { deleteWorkout, detailToDraftExercises, getWorkoutDetail, type WorkoutDetail } from '@/db/repo/workouts';
 import { describeInterval } from '@/domain/interval';
 import { draftToRoutineExercises } from '@/domain/routine';
-import { formatDuration, formatVolume } from '@/domain/units';
+import { formatMinutes, formatVolume } from '@/domain/units';
 import { PR_LABELS, prsInWorkout } from '@/domain/stats';
 import { fieldsFor, SET_TYPES, setVolume } from '@/domain/workout';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
@@ -74,7 +74,7 @@ export default function WorkoutDetailScreen() {
 
       <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
         {[
-          ['Dauer', formatDuration(durationSec)],
+          ['Dauer', formatMinutes(durationSec)],
           ['Sätze', String(setCount)],
           ['Volumen', formatVolume(volume, unit)],
           ['Rekorde', String(new Set(prs.map((p) => p.exerciseId)).size)],

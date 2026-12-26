@@ -35,7 +35,7 @@ export function estimate1RM(weight: number | null, reps: number | null): number 
 }
 
 const totalReps = (s: Pick<HistorySet, 'reps' | 'repsRight'>) => (s.reps ?? 0) + (s.repsRight ?? 0);
-const isWork = (s: HistorySet) => s.type !== 'warmup';
+const isWork = (s: Pick<HistorySet, 'type'>) => s.type !== 'warmup';
 
 export function setVolumeOf(s: HistorySet): number {
   return isWork(s) ? Math.max(0, s.weight ?? 0) * totalReps(s) : 0;
@@ -219,7 +219,7 @@ export function weeklyBuckets(history: HistorySet[], now: number, weeks: number)
  * Sortiert absteigend.
  */
 export function muscleDistribution(
-  history: HistorySet[],
+  history: Pick<HistorySet, 'exerciseId' | 'type'>[],
   muscles: (exerciseId: string) => { primary: Muscle; secondary: Muscle[] } | undefined,
 ): { muscle: Muscle; sets: number }[] {
   const acc = new Map<Muscle, number>();

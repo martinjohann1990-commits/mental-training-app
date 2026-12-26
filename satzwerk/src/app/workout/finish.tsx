@@ -10,9 +10,10 @@ import { createRoutine, getRoutine, updateRoutineExercises } from '@/db/repo/rou
 import { saveWorkout } from '@/db/repo/workouts';
 import type { RoutineRow } from '@/db/schema';
 import { compareWithRoutine, mergeValues, routineFromWorkout } from '@/domain/routine-diff';
-import { formatDuration, formatVolume } from '@/domain/units';
+import { formatMinutes, formatVolume } from '@/domain/units';
 import { workoutSummary } from '@/domain/workout';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
+import { runAutoBackupIfDue } from '@/lib/auto-backup';
 import { notify } from '@/lib/confirm';
 import { goBack } from '@/lib/navigation';
 import { useActiveWorkout } from '@/stores/active-workout';
@@ -71,6 +72,7 @@ export default function FinishWorkoutScreen() {
         showSnack(`Routine „${copy}“ gespeichert`);
       }
       discard();
+      setTimeout(() => void runAutoBackupIfDue(), 2500);
       if (router.canDismiss()) router.dismissAll();
       router.replace({ pathname: '/workout/[id]', params: { id, fresh: '1' } });
     } catch (e) {
@@ -85,7 +87,7 @@ export default function FinishWorkoutScreen() {
       <FormScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}>
         <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
           {[
-            ['Dauer', formatDuration((endedAt - draft.startedAt) / 1000)],
+            ['Dauer', formatMinutes((endedAt - draft.startedAt) / 1000)],
             ['Sätze', String(summary.sets)],
             ['Volumen', formatVolume(summary.volume, unit)],
           ].map(([k, v]) => (

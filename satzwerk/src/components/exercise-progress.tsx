@@ -2,19 +2,19 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import type { HistoryData } from '@/db/repo/history';
 import type { EquipmentRef, LoggingType } from '@/domain/catalog';
 import { exerciseSessions, type ExerciseSession, personalRecords, PR_LABELS, type PRKind } from '@/domain/stats';
 import { currentOneRepMax } from '@/domain/strength';
-import { formatDuration, formatNumber, formatVolume, formatWeight } from '@/domain/units';
+import { formatDuration, formatNumber, formatSets, formatVolume, formatWeight } from '@/domain/units';
 import { fieldsFor } from '@/domain/workout';
-import { useHistory } from '@/hooks/use-history';
 import { useWeightRules } from '@/hooks/use-weight-rules';
 import { formatPRValue } from '@/lib/format-pr';
 import { useSettings } from '@/stores/settings';
 import { spacing } from '@/theme/colors';
 
 import { LineChart, StatTile } from './charts';
-import { AppText, Button, Card, Chip, ChipRow, Divider, SectionHeader } from './ui';
+import { AppText, Card, Chip, ChipRow, Divider, ListRow, SectionHeader } from './ui';
 import { formatSetValues } from './workout/exercise-card';
 import { OneRepMaxSheet } from './workout/one-rep-max';
 
@@ -41,26 +41,32 @@ function metricsFor(t: LoggingType): Metric[] {
 }
 
 /** Verlauf, Chart und Rekorde einer Übung. */
-export function ExerciseProgress({ exerciseId, loggingType, equipment }: { exerciseId: string; loggingType: LoggingType; equipment: EquipmentRef[] }) {
+export function ExerciseProgress({ history, exerciseId, loggingType, equipment }: { history: HistoryData; exerciseId: string; loggingType: LoggingType; equipment: EquipmentRef[] }) {
   const rule = useWeightRules()(equipment);
   const [oneRmOpen, setOneRmOpen] = useState(false);
   const [now] = useState(() => Date.now());
   const loadable = loggingType === 'weight_reps' || loggingType === 'reps_per_side';
-  const history = useHistory();
   const unit = useSettings((s) => s.unit);
   const metrics = metricsFor(loggingType);
   const [metricKey, setMetricKey] = useState<PRKind>(metrics[0].key);
   const metric = metrics.find((m) => m.key === metricKey) ?? metrics[0];
   const [showAll, setShowAll] = useState(false);
 
-  const sessions = useMemo(() => (history ? exerciseSessions(history.sets, exerciseId) : []), [history, exerciseId]);
+  const sessions = useMemo(() => exerciseSessions(history.sets, exerciseId), [history, exerciseId]);
   const prs = useMemo(() => personalRecords(sessions), [sessions]);
 
-  if (!history) return null;
+  const best = loadable ? currentOneRepMax(history.sets, exerciseId, now) : null;
   const oneRm = loadable && (
     <>
-      <Button title="1RM & Gewichtsempfehlungen" icon="trophy-outline" variant="secondary" onPress={() => setOneRmOpen(true)} />
-      <OneRepMaxSheet visible={oneRmOpen} onClose={() => setOneRmOpen(false)} title="1RM & Empfehlungen" oneRepMax={currentOneRepMax(history.sets, exerciseId, now)} rule={rule} unit={unit} />
+      <Card style={{ paddingVertical: spacing.xs }}>
+        <ListRow
+          icon="trophy-outline"
+          title={best ? `1RM ≈ ${formatWeight(best.value, unit)}` : '1RM & Empfehlungen'}
+          subtitle={best ? 'Gewichtsempfehlungen und Maximaltest' : 'Gewicht und Wdh. eingeben, Empfehlung bekommen'}
+          onPress={() => setOneRmOpen(true)}
+        />
+      </Card>
+      <OneRepMaxSheet visible={oneRmOpen} onClose={() => setOneRmOpen(false)} title="1RM & Empfehlungen" oneRepMax={best} rule={rule} unit={unit} />
     </>
   );
   if (sessions.length === 0) {
@@ -87,7 +93,7 @@ export function ExerciseProgress({ exerciseId, loggingType, equipment }: { exerc
 
   return (
     <View style={{ gap: spacing.md }}>
-      <SectionHeader>Fortschritt</SectionHeader>
+      {oneRm}
       <Card>
         {metrics.length > 1 && (
           <ChipRow>
@@ -107,8 +113,6 @@ export function ExerciseProgress({ exerciseId, loggingType, equipment }: { exerc
           />
         )}
       </Card>
-
-      {oneRm}
 
       {relevantPRs.length > 0 && (
         <>
@@ -139,7 +143,7 @@ export function ExerciseProgress({ exerciseId, loggingType, equipment }: { exerc
                 <AppText style={{ fontWeight: '600' }}>
                   {new Date(s.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' })}
                 </AppText>
-                <AppText muted>{s.sets} Sätze</AppText>
+                <AppText muted>{formatSets(s.sets)}</AppText>
               </View>
               <AppText variant="caption" muted>
                 Bester Satz: {s.bestSet ? formatSetValues(s.bestSet, fields, unit) : '–'}

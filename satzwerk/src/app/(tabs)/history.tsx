@@ -1,17 +1,22 @@
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, Divider, EmptyState, Icon, ListRow, Segmented } from '@/components/ui';
-import { recentWorkoutsQuery, type WorkoutListItem } from '@/db/repo/workouts';
+import { AppText, Button, Card, Divider, EmptyState, Icon, ListRow, Segmented, TextField } from '@/components/ui';
+import { recentWorkoutsQuery, workoutExerciseIdsQuery, type WorkoutListItem } from '@/db/repo/workouts';
 import { addMonths, startOfMonth } from '@/domain/stats';
-import { formatDuration, formatVolume } from '@/domain/units';
+import { formatMinutes, formatVolume } from '@/domain/units';
+import { buildSearchIndex, searchWorkouts } from '@/domain/workout-search';
+import { useExerciseMap } from '@/hooks/use-exercise-map';
+import { useToday } from '@/hooks/use-today';
 import { useSettings } from '@/stores/settings';
 import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+/** So viele Workouts werden zuerst gezeichnet. */
+const PAGE = 50;
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const FEELINGS = ['😫', '😕', '😐', '🙂', '🔥'];
 
@@ -20,15 +25,15 @@ const dayKey = (t: number) => {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
 
-function WorkoutRow({ w }: { w: WorkoutListItem }) {
+function WorkoutRow({ w, matched = [] }: { w: WorkoutListItem; matched?: string[] }) {
   const unit = useSettings((s) => s.unit);
   return (
     <ListRow
       icon="dumbbell"
       title={`${w.name}${w.rating ? ` ${FEELINGS[w.rating - 1]}` : ''}`}
-      subtitle={`${w.startedAt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${formatDuration(
+      subtitle={`${w.startedAt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${formatMinutes(
         (w.endedAt.getTime() - w.startedAt.getTime()) / 1000,
-      )} · ${w.setCount} ${w.setCount === 1 ? 'Satz' : 'Sätze'}${w.volume > 0 ? ` · ${formatVolume(w.volume, unit)}` : ''}`}
+      )} · ${w.setCount} ${w.setCount === 1 ? 'Satz' : 'Sätze'}${w.volume > 0 ? ` · ${formatVolume(w.volume, unit)}` : ''}${matched.length ? `\n${matched.join(', ')}` : ''}`}
       onPress={() => router.push({ pathname: '/workout/[id]', params: { id: w.id } })}
     />
   );
@@ -38,7 +43,7 @@ function Calendar({ workouts }: { workouts: WorkoutListItem[] }) {
   const c = useColors();
   const [month, setMonth] = useState(() => startOfMonth(Date.now()));
   const [selected, setSelected] = useState<string | null>(null);
-  const [today] = useState(() => Date.now());
+  const today = useToday();
 
   const byDay = useMemo(() => {
     const m = new Map<string, WorkoutListItem[]>();
@@ -126,18 +131,45 @@ function Calendar({ workouts }: { workouts: WorkoutListItem[] }) {
 export default function HistoryScreen() {
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const { data: workouts } = useLiveQuery(recentWorkoutsQuery(5000));
+  const { data: links } = useLiveQuery(workoutExerciseIdsQuery());
+  const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const map = useExerciseMap();
+  const c = useColors();
+
+  const exerciseNames = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const l of links) {
+      const name = map.get(l.exerciseId)?.name;
+      const list = m.get(l.workoutId) ?? [];
+      if (name && !list.includes(name)) m.set(l.workoutId, [...list, name]);
+    }
+    return m;
+  }, [links, map]);
+  const index = useMemo(() => buildSearchIndex(workouts, exerciseNames), [workouts, exerciseNames]);
+  // Das Tippen hat Vorrang vor dem Neuaufbau der langen Liste.
+  const search = useDeferredValue(query);
+  const results = useMemo(() => searchWorkouts(index, search), [index, search]);
 
   const groups = useMemo(() => {
-    const m = new Map<number, WorkoutListItem[]>();
-    for (const w of workouts) {
-      const k = startOfMonth(w.startedAt.getTime());
-      m.set(k, [...(m.get(k) ?? []), w]);
+    const m = new Map<number, typeof results>();
+    for (const r of results.slice(0, limit)) {
+      const k = startOfMonth(r.workout.startedAt.getTime());
+      m.set(k, [...(m.get(k) ?? []), r]);
     }
     return [...m.entries()];
-  }, [workouts]);
+  }, [results, limit]);
+  const monthTotals = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const r of results) {
+      const k = startOfMonth(r.workout.startedAt.getTime());
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return m;
+  }, [results]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}>
       <Segmented
         options={[
           { value: 'list', label: 'Liste' },
@@ -146,23 +178,35 @@ export default function HistoryScreen() {
         value={view}
         onChange={setView}
       />
+      {view === 'list' && workouts.length > 0 && (
+        <View>
+          <TextField accessibilityLabel="Verlauf durchsuchen" placeholder="Workout, Übung oder Monat suchen" value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" style={{ paddingRight: 44 }} />
+          {query.length > 0 && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Suche löschen" onPress={() => setQuery('')} style={styles.clear}>
+              <Icon name="close-circle" size={20} color={c.textMuted} />
+            </Pressable>
+          )}
+        </View>
+      )}
       {workouts.length === 0 ? (
         <EmptyState icon="history" title="Noch keine Workouts" text="Gespeicherte Workouts erscheinen hier." />
       ) : view === 'calendar' ? (
         <Calendar workouts={workouts} />
+      ) : results.length === 0 ? (
+        <EmptyState icon="magnify" title="Nichts gefunden" text={`Kein Workout passt zu „${query.trim()}“.`} />
       ) : (
         groups.map(([month, list]) => {
           const d = new Date(month);
           return (
             <View key={month} style={{ gap: spacing.sm }}>
               <AppText variant="label" muted style={{ textTransform: 'uppercase', letterSpacing: 0.6, marginTop: spacing.sm }}>
-                {MONTHS[d.getMonth()]} {d.getFullYear()} · {list.length}
+                {MONTHS[d.getMonth()]} {d.getFullYear()} · {monthTotals.get(month)}
               </AppText>
               <Card style={{ paddingVertical: spacing.xs }}>
-                {list.map((w, i) => (
+                {list.map(({ workout: w, matched }, i) => (
                   <View key={w.id}>
                     {i > 0 && <Divider />}
-                    <WorkoutRow w={w} />
+                    <WorkoutRow w={w} matched={matched} />
                   </View>
                 ))}
               </Card>
@@ -170,11 +214,15 @@ export default function HistoryScreen() {
           );
         })
       )}
+      {view === 'list' && results.length > limit && (
+        <Button title={`Ältere anzeigen (${results.length - limit})`} variant="secondary" onPress={() => setLimit(limit + 2 * PAGE)} />
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  clear: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.sm },
   cellLabel: { width: `${100 / 7}%`, textAlign: 'center', paddingVertical: 4 },
   cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 3 },
