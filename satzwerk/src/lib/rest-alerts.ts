@@ -55,9 +55,12 @@ export async function scheduleRestEnd(seconds: number, nextExerciseName?: string
         data: { kind: 'rest' },
       },
       trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        seconds: Math.round(seconds),
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: Date.now() + Math.round(seconds * 1000),
         channelId: CHANNEL_ID,
+        // Wie ein Wecker: sekundengenau auch bei gesperrtem Handy und aktivem Akkusparen.
+        // Braucht USE_EXACT_ALARM bzw. SCHEDULE_EXACT_ALARM (app.json).
+        delivery: 'alarmClock',
       },
     });
   } catch {

@@ -71,6 +71,7 @@ Workout-Tracker für Android (Expo / React Native). Spezifikation: [`../SPEC.md`
 ## APK / Updates
 - APK-Builds über EAS (`eas.json`, Profil `preview`), Projekt: https://expo.dev/accounts/martinjo90/projects/satzwerk
 - Updates ohne Neuinstallation über EAS Update (Kanal `preview`), solange keine neuen nativen Module dazukommen
+- Ab 1.2.0: Berechtigung für genaue Alarme – das Pausenende wird als Wecker-Alarm geplant und kommt auch bei gesperrtem Handy pünktlich
 - `version` in `app.json` = Runtime-Version: bei neuen nativen Modulen erhöhen und neue APK bauen
 
 ## Auf dem Android-Handy testen (Expo Go)
