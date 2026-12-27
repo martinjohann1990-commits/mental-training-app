@@ -6,7 +6,8 @@ pluginManagement {
   }
 }
 dependencyResolutionManagement {
-  repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+  // Nicht FAIL_ON_PROJECT_REPOS: EAS Build ergänzt eigene Spiegelserver per Init-Skript.
+  repositoriesMode = RepositoriesMode.PREFER_SETTINGS
   repositories {
     google()
     mavenCentral()

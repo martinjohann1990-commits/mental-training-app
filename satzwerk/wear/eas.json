@@ -3,7 +3,8 @@
   "build": {
     "watch": {
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": { "buildType": "apk" },
+      "env": { "EAS_BUILD_DISABLE_BUNDLE_JAVASCRIPT_STEP": "1" }
     }
   }
 }
