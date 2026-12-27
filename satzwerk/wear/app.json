@@ -2,7 +2,7 @@
   "expo": {
     "name": "Satzwerk Uhr",
     "slug": "satzwerk",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "platforms": ["android"],
     "android": { "package": "app.satzwerk" },
     "owner": "martinjo90",

@@ -65,6 +65,19 @@ class RestAlarmTest {
     assertFalse(vibrator.isVibrating)
   }
 
+  @Test fun `Wecker wird bevorzugt zugestellt und bleibt nach Ablauf bestehen`() {
+    val endsAt = System.currentTimeMillis() + 300
+    phone(Rest(endsAt, 60.0))
+    val intent = shadowOf(alarms.peekNextScheduledAlarm()!!.operation).savedIntent
+    assertTrue(intent.flags and Intent.FLAG_RECEIVER_FOREGROUND != 0)
+    // Kommt der Weckruf verspätet, darf ein neuer Stand vom Handy ihn nicht vorher abräumen.
+    Thread.sleep(350)
+    phone(Rest(endsAt, 60.0))
+    assertNotNull(alarms.peekNextScheduledAlarm())
+    ring(endsAt)
+    assertTrue(vibrator.isVibrating)
+  }
+
   @Test fun `App offen - nur Vibration`() {
     val endsAt = System.currentTimeMillis() + 60_000
     phone(Rest(endsAt, 60.0))

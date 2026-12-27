@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -109,10 +110,11 @@ fun SetScreen(
   onShowRest: () -> Unit
 ) {
   val s = workout.summary()
+  val done by rememberUpdatedState(if (s.total == 0) 0f else s.done.toFloat() / s.total)
   val small = smallScreen()
   Box(Modifier.fillMaxSize()) {
     CircularProgressIndicator(
-      progress = { if (s.total == 0) 0f else s.done.toFloat() / s.total },
+      progress = { done },
       modifier = Modifier.fillMaxSize().padding(2.dp).semantics { contentDescription = "${s.done} von ${s.total} Sätzen geschafft" },
       strokeWidth = 4.dp,
       colors = ProgressIndicatorDefaults.colors(indicatorColor = Success)
@@ -217,10 +219,12 @@ private fun Exercise.isSuggestion(set: WorkoutSet, f: Field) = when (f) {
 @Composable
 fun RestScreen(rest: Rest, now: Long, next: Pair<Exercise, WorkoutSet>?, unit: String, onAdjust: (Int) -> Unit, onSkip: () -> Unit, onShowSet: () -> Unit) {
   val left = maxOf(0.0, (rest.endsAt - now) / 1000.0)
+  // Der Ring merkt sich die erste Berechnung – den laufenden Wert muss er deshalb aus einem State lesen.
+  val share by rememberUpdatedState((left / maxOf(1.0, rest.total)).toFloat().coerceIn(0f, 1f))
   val small = smallScreen()
   Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     CircularProgressIndicator(
-      progress = { (left / maxOf(1.0, rest.total)).toFloat().coerceIn(0f, 1f) },
+      progress = { share },
       modifier = Modifier.fillMaxSize().padding(2.dp),
       strokeWidth = 8.dp
     )

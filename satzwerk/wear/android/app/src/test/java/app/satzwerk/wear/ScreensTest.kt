@@ -10,14 +10,19 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.test.core.app.ApplicationProvider
 import app.satzwerk.wear.data.PhoneLink
 import app.satzwerk.wear.data.WatchStore
 import app.satzwerk.wear.model.*
 import app.satzwerk.wear.ui.Actions
+import app.satzwerk.wear.ui.RestScreen
 import app.satzwerk.wear.ui.SatzwerkUi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -32,6 +37,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /** Bedient die Oberfläche auf beiden Größen der Pixel Watch und legt Bilder unter build/shots ab. */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [36], application = android.app.Application::class)
 class ScreensTest(private val size: Int) {
@@ -173,6 +179,36 @@ class ScreensTest(private val size: Int) {
     rule.onNodeWithText("Zeit").assertIsDisplayed()
     shot("zeit")
     assertTrue(store.ui.value.workout!!.summary().done == 0)
+  }
+
+  @Test fun `Krone verstellt den Wert`() {
+    store.start(workout)
+    show()
+    press("kg ändern")
+    rule.onNodeWithContentDescription("kg 40", substring = true).assertIsDisplayed()
+    rule.onNodeWithContentDescription("kg 40", substring = true).performRotaryScrollInput { rotateToScrollVertically(400f) }
+    rule.waitForIdle()
+    press("Übernehmen")
+    val weight = store.ui.value.workout!!.exercises[0].sets[0].weight!!
+    assertTrue("Gewicht $weight", weight > 40.0)
+  }
+
+  @Test fun `Pausenring laeuft mit`() {
+    val rest = Rest(endsAt = 100_000, total = 100.0)
+    var now by mutableLongStateOf(0L)
+    rule.setContent { RestScreen(rest, now, null, "kg", {}, {}, {}) }
+    // Links am Rand: bei voller Pause orange, nach drei Vierteln leer.
+    fun edge(): Int {
+      rule.waitForIdle()
+      rule.mainClock.advanceTimeBy(2_000)
+      val view = rule.activity.window.decorView
+      val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+      rule.runOnUiThread { view.draw(Canvas(bitmap)) }
+      return android.graphics.Color.red(bitmap.getPixel(12, view.height / 2))
+    }
+    assertTrue(edge() > 200)
+    now = 75_000
+    assertTrue(edge() < 100)
   }
 
   @Test fun `Langer Name und grosse Werte`() {

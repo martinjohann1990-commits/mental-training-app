@@ -59,7 +59,8 @@ class RestAlarm(private val context: Context) {
   private fun intent(endsAt: Long): PendingIntent = PendingIntent.getBroadcast(
     context,
     0,
-    Intent(context, RestReceiver::class.java).putExtra(EXTRA_ENDS_AT, endsAt),
+    // Ohne diese Kennzeichnung wartet der Weckruf hinter allen Hintergrundmeldungen, kurz nach dem Einschalten minutenlang.
+    Intent(context, RestReceiver::class.java).putExtra(EXTRA_ENDS_AT, endsAt).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
   )
 
@@ -72,14 +73,19 @@ class RestAlarm(private val context: Context) {
 
   @Synchronized
   fun sync(workout: Workout?) {
-    val endsAt = workout?.rest?.endsAt?.takeIf { it > System.currentTimeMillis() } ?: 0
+    val endsAt = workout?.rest?.endsAt ?: 0
+    val running = endsAt > System.currentTimeMillis()
     if (endsAt != scheduled) {
-      // Ein Wecker im letzten Moment könnte schon unterwegs sein – der Empfänger prüft die Zeit noch einmal.
-      if (endsAt == 0L) alarms.cancel(intent(0)) else schedule(endsAt)
-      if (endsAt != 0L) notifications.cancel(ID_REST)
+      if (running) {
+        schedule(endsAt)
+        notifications.cancel(ID_REST)
+      } else if (scheduled != 0L || endsAt == 0L) {
+        // Ein Wecker im letzten Moment könnte schon unterwegs sein – der Empfänger prüft die Zeit noch einmal.
+        alarms.cancel(intent(0))
+      }
       scheduled = endsAt
     }
-    showWorkout(workout, endsAt)
+    showWorkout(workout, if (running) endsAt else 0)
   }
 
   private fun schedule(endsAt: Long) {

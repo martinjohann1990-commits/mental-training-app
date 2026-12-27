@@ -14,8 +14,8 @@ android {
     minSdk 30
     targetSdk 36
     // Immer kleiner als beim Handy (app.json): So lehnt das Handy eine versehentliche Installation der Uhr-App ab.
-    versionCode 100
-    versionName '1.0.0'
+    versionCode 101
+    versionName '1.0.1'
   }
 
   buildTypes {
