@@ -1,0 +1,6 @@
+<!-- Daran erkennt die Handy-App, dass Satzwerk auf der Uhr installiert ist. -->
+<resources>
+  <string-array name="android_wear_capabilities" translatable="false">
+    <item>satzwerk_watch</item>
+  </string-array>
+</resources>

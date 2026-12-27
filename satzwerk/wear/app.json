@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Satzwerk Uhr",
+    "slug": "satzwerk",
+    "version": "1.0.0",
+    "platforms": ["android"],
+    "android": { "package": "app.satzwerk" },
+    "owner": "martinjo90",
+    "extra": { "eas": { "projectId": "a1290ce9-fcd7-4a7c-881c-0bc55a315dba" } }
+  }
+}

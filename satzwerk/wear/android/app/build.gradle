@@ -1,0 +1,66 @@
+plugins {
+  id 'com.android.application'
+  id 'org.jetbrains.kotlin.plugin.compose'
+  id 'org.jetbrains.kotlin.plugin.serialization'
+}
+
+android {
+  namespace 'app.satzwerk.wear'
+  compileSdk 37
+
+  defaultConfig {
+    // Muss dem Paketnamen der Handy-App entsprechen, sonst sehen sich beide nicht.
+    applicationId 'app.satzwerk'
+    minSdk 30
+    targetSdk 36
+    // Immer kleiner als beim Handy (app.json): So lehnt das Handy eine versehentliche Installation der Uhr-App ab.
+    versionCode 100
+    versionName '1.0.0'
+  }
+
+  buildTypes {
+    release {
+      minifyEnabled true
+      shrinkResources true
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+    }
+  }
+
+  buildFeatures {
+    compose true
+  }
+
+  testOptions {
+    unitTests {
+      includeAndroidResources = true
+      all {
+        systemProperty 'robolectric.graphicsMode', 'NATIVE'
+        systemProperty 'satzwerk.fixtures', file('../../fixtures').absolutePath
+        systemProperty 'satzwerk.shots', layout.buildDirectory.dir('shots').get().asFile.absolutePath
+        maxHeapSize = '2g'
+      }
+    }
+  }
+}
+
+dependencies {
+  implementation 'androidx.wear.compose:compose-material3:1.7.2'
+  implementation 'androidx.wear.compose:compose-foundation:1.7.2'
+  implementation 'androidx.wear.compose:compose-navigation:1.7.2'
+  implementation 'androidx.activity:activity-compose:1.13.1'
+  implementation 'androidx.wear:wear-ongoing:1.1.1'
+  implementation 'androidx.wear:wear-phone-interactions:1.1.0'
+  implementation 'com.google.android.gms:play-services-wearable:20.0.1'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
+  implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0'
+
+  constraints {
+    // play-services zieht sonst eine Fassung, in der Berechtigungsabfragen nicht zuverlässig ankommen.
+    implementation 'androidx.fragment:fragment:1.8.9'
+  }
+
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.16.1'
+  testImplementation 'androidx.compose.ui:ui-test-junit4:1.10.0'
+  debugImplementation 'androidx.compose.ui:ui-test-manifest:1.10.0'
+}

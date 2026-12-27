@@ -79,6 +79,12 @@ Workout-Tracker für Android (Expo / React Native). Spezifikation: [`../SPEC.md`
 - Grenzwerte in `src/domain/form/profiles.ts` sind an berechneten Bewegungen geprüft (`src/domain/form/__tests__/person.ts`), nicht an echten Videos.
 - **Mentaltraining (WOOP):** Wunsch, Ergebnis, Hindernis, Wenn-dann-Plan in vier Schritten; geführte Vorstellung (gut 2 Minuten), Tagesfrage, Erinnerung, Karte auf der Startseite (`src/domain/woop.ts`, `src/app/mental`).
 
+### Pixel Watch (1.4.0)
+
+Eigene Uhr-App unter [`wear/`](wear/README.md): Routinen starten, Sätze abhaken und Pausen am Handgelenk, auch ohne Handy in der Nähe.
+Handy-Seite: Modul `modules/watch`, Regeln in `src/domain/watch.ts`, Ablauf in `src/lib/watch-sync.ts`, Status unter
+Einstellungen → Pixel Watch.
+
 ## APK / Updates
 - APK-Builds über EAS (`eas.json`, Profil `preview`), Projekt: https://expo.dev/accounts/martinjo90/projects/satzwerk
 - Updates ohne Neuinstallation über EAS Update (Kanal `preview`), solange keine neuen nativen Module dazukommen

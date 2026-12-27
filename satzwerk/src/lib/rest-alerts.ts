@@ -7,6 +7,12 @@ import { playSound } from './sounds';
 const CHANNEL_ID = 'rest-timer';
 let initialised = false;
 let permissionAsked = false;
+/**
+ * Feste Kennungen im Wechsel. Android nutzt sie als Tag, und die Uhr-App blendet genau diese Tags aus,
+ * weil sie das Pausenende selbst meldet (wear/…/RestAlarm.kt). Mehrere, damit das Abbrechen der alten die neue nicht trifft.
+ */
+const REST_IDS = ['satzwerk-rest-0', 'satzwerk-rest-1', 'satzwerk-rest-2', 'satzwerk-rest-3'];
+let restCounter = 0;
 
 /** Einmalig: Anzeige-Verhalten und Android-Kanal für den Pausentimer. */
 export async function initRestAlerts(): Promise<void> {
@@ -47,6 +53,7 @@ export async function scheduleRestEnd(seconds: number, nextExerciseName?: string
     await initRestAlerts();
     if (!(await ensurePermission())) return null;
     return await Notifications.scheduleNotificationAsync({
+      identifier: REST_IDS[restCounter++ % REST_IDS.length],
       content: {
         title: 'Pause vorbei 💪',
         body: nextExerciseName ? `Weiter mit: ${nextExerciseName}` : 'Weiter geht’s mit dem nächsten Satz.',

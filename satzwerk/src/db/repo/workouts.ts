@@ -69,6 +69,12 @@ export async function saveWorkout(draft: WorkoutDraft, meta: WorkoutMeta, endedA
   return id;
 }
 
+/** Gibt es schon ein Workout mit genau dieser Startzeit? (Uhr-App: nichts doppelt speichern) */
+export async function workoutExistsAt(startedAt: number): Promise<boolean> {
+  const rows = await db.select({ id: workouts.id }).from(workouts).where(eq(workouts.startedAt, new Date(startedAt))).limit(1);
+  return rows.length > 0;
+}
+
 /** Überschreibt ein gespeichertes Workout samt aller Übungen und Sätze (nachträgliches Bearbeiten). */
 export async function updateWorkout(id: string, meta: WorkoutMeta & { startedAt: number; endedAt: number }, exercises: DraftExercise[]): Promise<void> {
   await db.transaction(async (tx) => {

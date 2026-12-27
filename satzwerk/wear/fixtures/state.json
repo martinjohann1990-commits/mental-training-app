@@ -1,0 +1,196 @@
+{
+  "v": 1,
+  "unit": "kg",
+  "acks": {
+    "a1b2c3d4": 3
+  },
+  "workout": {
+    "id": 1767200000000,
+    "routineId": "rt_1",
+    "name": "Oberkörper",
+    "exercises": [
+      {
+        "key": "0",
+        "exerciseId": "bench",
+        "name": "Bankdrücken",
+        "logging": "weight_reps",
+        "group": null,
+        "rest": 120,
+        "note": "Schulterblätter zusammen",
+        "interval": null,
+        "intervalText": null,
+        "weights": {
+          "options": null,
+          "step": 2.5,
+          "min": 20
+        },
+        "sets": [
+          {
+            "key": "0-0",
+            "type": "warmup",
+            "weight": 40,
+            "reps": 8,
+            "repsRight": null,
+            "duration": null,
+            "distance": null,
+            "done": false,
+            "prev": null
+          },
+          {
+            "key": "0-1",
+            "type": "normal",
+            "weight": 62.5,
+            "reps": 8,
+            "repsRight": null,
+            "duration": null,
+            "distance": null,
+            "done": false,
+            "prev": null
+          },
+          {
+            "key": "0-2",
+            "type": "normal",
+            "weight": 62.5,
+            "reps": 8,
+            "repsRight": null,
+            "duration": null,
+            "distance": null,
+            "done": false,
+            "prev": null
+          }
+        ]
+      },
+      {
+        "key": "1",
+        "exerciseId": "row",
+        "name": "Kettlebell-Rudern",
+        "logging": "reps_per_side",
+        "group": 1,
+        "rest": 0,
+        "note": "",
+        "interval": null,
+        "intervalText": null,
+        "weights": {
+          "options": [
+            12,
+            16,
+            24
+          ],
+          "step": 2.5,
+          "min": 0
+        },
+        "sets": [
+          {
+            "key": "1-0",
+            "type": "normal",
+            "weight": null,
+            "reps": 10,
+            "repsRight": 10,
+            "duration": null,
+            "distance": null,
+            "done": false,
+            "prev": {
+              "weight": 16,
+              "reps": 9,
+              "repsRight": 9,
+              "duration": null,
+              "distance": null
+            }
+          },
+          {
+            "key": "1-1",
+            "type": "normal",
+            "weight": null,
+            "reps": 10,
+            "repsRight": 10,
+            "duration": null,
+            "distance": null,
+            "done": false,
+            "prev": null
+          }
+        ]
+      },
+      {
+        "key": "2",
+        "exerciseId": "pull",
+        "name": "Klimmzug",
+        "logging": "bodyweight_reps",
+        "group": 1,
+        "rest": 90,
+        "note": "",
+        "interval": null,
+        "intervalText": null,
+        "weights": {
+          "options": null,
+          "step": 2.5,
+          "min": 0
+        },
+        "sets": [
+          {
+            "key": "2-0",
+            "type": "normal",
+            "weight": null,
+            "reps": 6,
+            "repsRight": null,
+            "duration": null,
+            "distance": null,
+            "done": false,
+            "prev": null
+          },
+          {
+            "key": "2-1",
+            "type": "normal",
+            "weight": null,
+            "reps": 6,
+            "repsRight": null,
+            "duration": null,
+            "distance": null,
+            "done": false,
+            "prev": null
+          }
+        ]
+      },
+      {
+        "key": "3",
+        "exerciseId": "plank",
+        "name": "Unterarmstütz",
+        "logging": "duration",
+        "group": null,
+        "rest": 60,
+        "note": "",
+        "interval": {
+          "mode": "tabata",
+          "workSeconds": 20,
+          "restSeconds": 10,
+          "rounds": 8
+        },
+        "intervalText": "Intervall 8 × 20s / 10s",
+        "weights": {
+          "options": null,
+          "step": 2.5,
+          "min": 0
+        },
+        "sets": [
+          {
+            "key": "3-0",
+            "type": "normal",
+            "weight": null,
+            "reps": null,
+            "repsRight": null,
+            "duration": null,
+            "distance": null,
+            "done": false,
+            "prev": {
+              "weight": null,
+              "reps": null,
+              "repsRight": null,
+              "duration": 60,
+              "distance": null
+            }
+          }
+        ]
+      }
+    ],
+    "rest": null
+  }
+}

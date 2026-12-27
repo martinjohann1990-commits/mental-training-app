@@ -42,12 +42,19 @@ type State = {
   startRest: (seconds: number, nextExerciseName?: string) => void;
   adjustRest: (deltaSeconds: number) => void;
   skipRest: () => void;
+  /** Pause mit festem Ende setzen bzw. beenden (Uhr-App). */
+  setRest: (rest: { endsAt: number; total: number } | null, nextExerciseName?: string) => void;
+  /** Entwurf komplett ersetzen, z. B. ein auf der Uhr gestartetes Workout. */
+  replaceDraft: (draft: WorkoutDraft) => void;
+  /** Sofort speichern statt verzögert: Im Hintergrund laufen keine Timer. */
+  flush: () => Promise<void>;
 };
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
+const save = (draft: WorkoutDraft | null) => (draft ? writeSetting(STORAGE_KEY, draft) : deleteSetting(STORAGE_KEY));
 function persist(draft: WorkoutDraft | null) {
   if (persistTimer) clearTimeout(persistTimer);
-  persistTimer = setTimeout(() => void (draft ? writeSetting(STORAGE_KEY, draft) : deleteSetting(STORAGE_KEY)), 250);
+  persistTimer = setTimeout(() => void save(draft), 250);
 }
 
 export const useActiveWorkout = create<State>((set, get) => {
@@ -116,12 +123,15 @@ export const useActiveWorkout = create<State>((set, get) => {
       return true;
     },
     applyInterval: (k, config, totalReps) => updateList((l) => ops.applyIntervalResult(l, k, config, { totalReps })),
-    startRest: (seconds, nextExerciseName) => {
+    startRest: (seconds, nextExerciseName) => get().setRest({ endsAt: Date.now() + seconds * 1000, total: seconds }, nextExerciseName),
+    setRest: (rest, nextExerciseName) => {
       const d = get().draft;
       if (!d) return;
+      const seconds = rest ? (rest.endsAt - Date.now()) / 1000 : 0;
       void cancelRestEnd(d.rest?.notificationId);
-      const endsAt = Date.now() + seconds * 1000;
-      update((dd) => ({ ...dd, rest: { endsAt, total: seconds, notificationId: null } }));
+      if (!rest || seconds <= 0) return update((dd) => ({ ...dd, rest: null }));
+      const { endsAt, total } = rest;
+      update((dd) => ({ ...dd, rest: { endsAt, total, notificationId: null } }));
       void scheduleRestEnd(seconds, nextExerciseName).then((notificationId) => {
         // Nur übernehmen, wenn die Pause inzwischen nicht ersetzt wurde.
         if (get().draft?.rest?.endsAt === endsAt) update((dd) => ({ ...dd, rest: dd.rest && { ...dd.rest, notificationId } }));
@@ -135,9 +145,16 @@ export const useActiveWorkout = create<State>((set, get) => {
       if (remaining <= 0) get().skipRest();
       else get().startRest(remaining);
     },
-    skipRest: () => {
+    skipRest: () => get().setRest(null),
+    replaceDraft: (draft) => {
       void cancelRestEnd(get().draft?.rest?.notificationId);
-      update((d) => ({ ...d, rest: null }));
+      set({ draft });
+      persist(draft);
+    },
+    flush: async () => {
+      if (persistTimer) clearTimeout(persistTimer);
+      persistTimer = null;
+      await save(get().draft);
     },
   };
 });

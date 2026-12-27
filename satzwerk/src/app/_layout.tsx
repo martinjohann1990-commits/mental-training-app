@@ -15,6 +15,7 @@ import { RestHost } from '@/components/workout/rest-host';
 import { runAutoBackupIfDue } from '@/lib/auto-backup';
 import { initRestAlerts } from '@/lib/rest-alerts';
 import { initSounds } from '@/lib/sounds';
+import { startWatchSync } from '@/lib/watch-sync';
 import { subscribeAutoLock } from '@/stores/app-lock';
 import { useActiveWorkout } from '@/stores/active-workout';
 import { useSettings } from '@/stores/settings';
@@ -41,6 +42,7 @@ function useDatabaseReady() {
       await initRestAlerts().catch(() => {});
       subscribeAutoLock();
       void initSounds();
+      void startWatchSync().catch(() => {});
     })()
       .then(() => !cancelled && setReady(true))
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e : new Error(String(e))));
@@ -121,6 +123,7 @@ export default function RootLayout() {
           <Stack.Screen name="exercise/edit" options={{ title: 'Eigene Übung', presentation: 'modal' }} />
           <Stack.Screen name="settings/index" options={{ title: 'Einstellungen' }} />
           <Stack.Screen name="settings/weights" options={{ title: 'Meine Gewichte' }} />
+          <Stack.Screen name="settings/watch" options={{ title: 'Pixel Watch' }} />
           <Stack.Screen name="settings/backup" options={{ title: 'Backup' }} />
           <Stack.Screen name="settings/equipment/index" options={{ title: 'Mein Equipment' }} />
           <Stack.Screen name="settings/equipment/[id]" options={{ title: 'Equipment-Profil' }} />

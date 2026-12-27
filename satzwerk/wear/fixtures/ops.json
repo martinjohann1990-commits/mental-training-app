@@ -1,0 +1,305 @@
+[
+  {
+    "t": "start",
+    "src": "a1b2c3d4",
+    "seq": 1,
+    "at": 1767200000000,
+    "wid": 1767200000000,
+    "workout": {
+      "id": 1767200000000,
+      "routineId": "rt_1",
+      "name": "Oberkörper",
+      "exercises": [
+        {
+          "key": "0",
+          "exerciseId": "bench",
+          "name": "Bankdrücken",
+          "logging": "weight_reps",
+          "group": null,
+          "rest": 120,
+          "note": "Schulterblätter zusammen",
+          "interval": null,
+          "intervalText": null,
+          "weights": {
+            "options": null,
+            "step": 2.5,
+            "min": 20.0
+          },
+          "sets": [
+            {
+              "key": "0-0",
+              "type": "warmup",
+              "weight": 40.0,
+              "reps": 8.0,
+              "repsRight": null,
+              "duration": null,
+              "distance": null,
+              "done": false,
+              "prev": null
+            },
+            {
+              "key": "0-1",
+              "type": "normal",
+              "weight": 62.5,
+              "reps": 8.0,
+              "repsRight": null,
+              "duration": null,
+              "distance": null,
+              "done": false,
+              "prev": null
+            },
+            {
+              "key": "0-2",
+              "type": "normal",
+              "weight": 62.5,
+              "reps": 8.0,
+              "repsRight": null,
+              "duration": null,
+              "distance": null,
+              "done": false,
+              "prev": null
+            }
+          ]
+        },
+        {
+          "key": "1",
+          "exerciseId": "row",
+          "name": "Kettlebell-Rudern",
+          "logging": "reps_per_side",
+          "group": 1,
+          "rest": 0,
+          "note": "",
+          "interval": null,
+          "intervalText": null,
+          "weights": {
+            "options": [
+              12.0,
+              16.0,
+              24.0
+            ],
+            "step": 2.5,
+            "min": 0.0
+          },
+          "sets": [
+            {
+              "key": "1-0",
+              "type": "normal",
+              "weight": null,
+              "reps": 10.0,
+              "repsRight": 10.0,
+              "duration": null,
+              "distance": null,
+              "done": false,
+              "prev": {
+                "weight": 16.0,
+                "reps": 9.0,
+                "repsRight": 9.0,
+                "duration": null,
+                "distance": null
+              }
+            },
+            {
+              "key": "1-1",
+              "type": "normal",
+              "weight": null,
+              "reps": 10.0,
+              "repsRight": 10.0,
+              "duration": null,
+              "distance": null,
+              "done": false,
+              "prev": null
+            }
+          ]
+        },
+        {
+          "key": "2",
+          "exerciseId": "pull",
+          "name": "Klimmzug",
+          "logging": "bodyweight_reps",
+          "group": 1,
+          "rest": 90,
+          "note": "",
+          "interval": null,
+          "intervalText": null,
+          "weights": {
+            "options": null,
+            "step": 2.5,
+            "min": 0.0
+          },
+          "sets": [
+            {
+              "key": "2-0",
+              "type": "normal",
+              "weight": null,
+              "reps": 6.0,
+              "repsRight": null,
+              "duration": null,
+              "distance": null,
+              "done": false,
+              "prev": null
+            },
+            {
+              "key": "2-1",
+              "type": "normal",
+              "weight": null,
+              "reps": 6.0,
+              "repsRight": null,
+              "duration": null,
+              "distance": null,
+              "done": false,
+              "prev": null
+            }
+          ]
+        },
+        {
+          "key": "3",
+          "exerciseId": "plank",
+          "name": "Unterarmstütz",
+          "logging": "duration",
+          "group": null,
+          "rest": 60,
+          "note": "",
+          "interval": {
+            "mode": "tabata",
+            "workSeconds": 20,
+            "restSeconds": 10,
+            "rounds": 8
+          },
+          "intervalText": "Intervall 8 × 20s / 10s",
+          "weights": {
+            "options": null,
+            "step": 2.5,
+            "min": 0.0
+          },
+          "sets": [
+            {
+              "key": "3-0",
+              "type": "normal",
+              "weight": null,
+              "reps": null,
+              "repsRight": null,
+              "duration": null,
+              "distance": null,
+              "done": false,
+              "prev": {
+                "weight": null,
+                "reps": null,
+                "repsRight": null,
+                "duration": 60.0,
+                "distance": null
+              }
+            }
+          ]
+        }
+      ],
+      "rest": null
+    }
+  },
+  {
+    "t": "patch",
+    "src": "a1b2c3d4",
+    "seq": 2,
+    "at": 1767200000000,
+    "wid": 1767200000000,
+    "sets": [
+      {
+        "ex": "0",
+        "key": "0-0",
+        "values": {
+          "weight": 40.0,
+          "reps": 8.0,
+          "repsRight": null,
+          "duration": null,
+          "distance": null
+        },
+        "done": true
+      }
+    ],
+    "rest": {
+      "endsAt": 1767200120000,
+      "total": 120.0
+    }
+  },
+  {
+    "t": "patch",
+    "src": "a1b2c3d4",
+    "seq": 3,
+    "at": 1767200000000,
+    "wid": 1767200000000,
+    "sets": [
+      {
+        "ex": "0",
+        "key": "0-1",
+        "values": {
+          "weight": 65.0,
+          "reps": 8.0,
+          "repsRight": null,
+          "duration": null,
+          "distance": null
+        },
+        "done": false
+      },
+      {
+        "ex": "0",
+        "key": "0-2",
+        "values": {
+          "weight": 65.0,
+          "reps": 8.0,
+          "repsRight": null,
+          "duration": null,
+          "distance": null
+        },
+        "done": false
+      }
+    ],
+    "rest": null
+  },
+  {
+    "t": "patch",
+    "src": "a1b2c3d4",
+    "seq": 4,
+    "at": 1767200000000,
+    "wid": 1767200000000,
+    "sets": [
+      {
+        "ex": "1",
+        "key": "1-0",
+        "values": {
+          "weight": 16.0,
+          "reps": 10.0,
+          "repsRight": 10.0,
+          "duration": null,
+          "distance": null
+        },
+        "done": true
+      }
+    ],
+    "rest": null
+  },
+  {
+    "t": "add",
+    "src": "a1b2c3d4",
+    "seq": 5,
+    "at": 1767200000000,
+    "wid": 1767200000000,
+    "ex": "1",
+    "set": {
+      "key": "wa1b2c3d4-5",
+      "type": "normal",
+      "weight": null,
+      "reps": 10.0,
+      "repsRight": 10.0,
+      "duration": null,
+      "distance": null,
+      "done": false,
+      "prev": null
+    }
+  },
+  {
+    "t": "finish",
+    "src": "a1b2c3d4",
+    "seq": 6,
+    "at": 1767200000000,
+    "wid": 1767200000000
+  }
+]

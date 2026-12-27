@@ -39,6 +39,8 @@ export default function SettingsScreen() {
         />
         <Divider />
         <ToggleRow label="Letzte Gewichte vorausfüllen" hint="Beim Start einer Routine stehen die Gewichte vom letzten Mal schon drin" value={prefillLast} onChange={setPrefillLast} />
+        <Divider />
+        <ListRow icon="watch-variant" title="Pixel Watch" subtitle="Sätze und Pausen am Handgelenk" onPress={() => router.push('/settings/watch')} />
       </Card>
 
       <SectionHeader>Einheiten</SectionHeader>

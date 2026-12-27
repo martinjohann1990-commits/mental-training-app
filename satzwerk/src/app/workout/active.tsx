@@ -12,6 +12,7 @@ import { alignPrevious } from '@/domain/draft-ops';
 import { liveRecords } from '@/domain/live-records';
 import { PR_LABELS } from '@/domain/stats';
 import { formatDuration, formatVolume } from '@/domain/units';
+import { nextExerciseAfter } from '@/domain/watch';
 import { workoutSummary } from '@/domain/workout';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
 import { useHistory } from '@/hooks/use-history';
@@ -96,18 +97,8 @@ export default function ActiveWorkoutScreen() {
 
   /** Name der Übung, mit der es nach der Pause weitergeht (für die Benachrichtigung). */
   const nextExerciseName = (exKey: string, setKey: string) => {
-    const i = draft.exercises.findIndex((e) => e.key === exKey);
-    const ex = draft.exercises[i];
-    if (!ex) return undefined;
-    let target = ex;
-    if (ex.supersetGroup !== null) {
-      // Innerhalb der Runde: nächste Übung der Gruppe; nach der letzten: wieder die erste.
-      const group = draft.exercises.filter((e) => e.supersetGroup === ex.supersetGroup);
-      target = group[group.indexOf(ex) + 1] ?? group[0] ?? ex;
-    } else if (ex.sets.every((s) => s.completed || s.key === setKey)) {
-      target = draft.exercises[i + 1] ?? ex;
-    }
-    return map.get(target.exerciseId)?.name;
+    const next = nextExerciseAfter(draft.exercises, exKey, setKey);
+    return next && map.get(next.exerciseId)?.name;
   };
 
   return (
