@@ -46,17 +46,16 @@ async function ensurePermission(): Promise<boolean> {
   return req.granted;
 }
 
-/** Plant die „Pause vorbei“-Benachrichtigung. Liefert die ID zum Abbrechen (oder null). */
-export async function scheduleRestEnd(seconds: number, nextExerciseName?: string): Promise<string | null> {
+async function scheduleAlarm(identifier: string, seconds: number, title: string, body: string): Promise<string | null> {
   if (Platform.OS === 'web' || seconds < 1) return null;
   try {
     await initRestAlerts();
     if (!(await ensurePermission())) return null;
     return await Notifications.scheduleNotificationAsync({
-      identifier: REST_IDS[restCounter++ % REST_IDS.length],
+      identifier,
       content: {
-        title: 'Pause vorbei 💪',
-        body: nextExerciseName ? `Weiter mit: ${nextExerciseName}` : 'Weiter geht’s mit dem nächsten Satz.',
+        title,
+        body,
         sound: 'default',
         priority: Notifications.AndroidNotificationPriority.HIGH,
         data: { kind: 'rest' },
@@ -74,6 +73,13 @@ export async function scheduleRestEnd(seconds: number, nextExerciseName?: string
     return null;
   }
 }
+
+/** Plant die „Pause vorbei“-Benachrichtigung. Liefert die ID zum Abbrechen (oder null). */
+export const scheduleRestEnd = (seconds: number, nextExerciseName?: string) =>
+  scheduleAlarm(REST_IDS[restCounter++ % REST_IDS.length], seconds, 'Pause vorbei 💪', nextExerciseName ? `Weiter mit: ${nextExerciseName}` : 'Weiter geht’s mit dem nächsten Satz.');
+
+/** Vorgabezeit eines Satzes erreicht. Eigene Kennungen: Die Uhr blendet nur Pausen-Meldungen aus. */
+export const scheduleSetEnd = (seconds: number) => scheduleAlarm(`satzwerk-set-${restCounter++ % 4}`, seconds, 'Zeit geschafft ⏱', 'Die Vorgabe für diesen Satz ist erreicht.');
 
 export async function cancelRestEnd(id: string | null | undefined): Promise<void> {
   if (!id || Platform.OS === 'web') return;

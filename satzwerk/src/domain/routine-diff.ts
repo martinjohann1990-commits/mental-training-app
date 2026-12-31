@@ -3,7 +3,7 @@
  */
 import type { RoutineExerciseData } from './routine';
 import { draftToRoutineExercises } from './routine';
-import type { DraftExercise, SetValues } from './workout';
+import { type DraftExercise, type SetValues, withoutSetTime } from './workout';
 
 export type RoutineDiff = {
   added: string[];
@@ -20,6 +20,9 @@ export type RoutineDiff = {
 };
 
 const VALUE_KEYS: (keyof SetValues)[] = ['weight', 'reps', 'repsRight', 'duration', 'distance'];
+
+/** Runden sind hier Ergebnis, nicht Vorgabe. */
+const roundsAreResult = (d: DraftExercise) => !!d.interval || d.block?.timer?.mode === 'amrap';
 
 /** Ordnet jeder Workout-Übung die passende Routinen-Übung zu (gleiche ID, der Reihe nach). */
 function pairUp(original: RoutineExerciseData[], draft: DraftExercise[]): (number | null)[] {
@@ -56,7 +59,7 @@ export function compareWithRoutine(original: RoutineExerciseData[], draft: Draft
     const o = original[p];
     // Leere Routinen-Übungen starten im Workout mit einem Satz (siehe routineToDraftExercises).
     const oTypes = o.sets.length ? o.sets.map((s) => s.type) : ['normal'];
-    if (!d.interval && oTypes.join() !== d.sets.map((s) => s.type).join()) {
+    if (!roundsAreResult(d) && oTypes.join() !== d.sets.map((s) => s.type).join()) {
       diff.sets.push({ exerciseId: d.exerciseId, from: oTypes.length, to: d.sets.length });
     }
     if (
@@ -67,7 +70,7 @@ export function compareWithRoutine(original: RoutineExerciseData[], draft: Draft
     ) {
       diff.settings.push(d.exerciseId);
     }
-    if (!d.interval && d.sets.some((s, si) => s.completed && VALUE_KEYS.some((k) => (o.sets[si]?.[k] ?? null) !== s[k]))) {
+    if (!roundsAreResult(d) && d.sets.some((s, si) => s.completed && VALUE_KEYS.some((k) => (o.sets[si]?.[k] ?? null) !== withoutSetTime(s)[k]))) {
       diff.values.push(d.exerciseId);
     }
   });
@@ -79,12 +82,12 @@ export function compareWithRoutine(original: RoutineExerciseData[], draft: Draft
 /**
  * Neue Routinen-Übungen aus dem Workout. Auch nicht abgehakte Sätze bleiben erhalten –
  * wer früher aufhört, verliert dadurch keine Übungen aus der Routine.
- * Bei Intervall-Übungen bleiben die ursprünglichen Vorgabesätze (die Runden sind Ergebnis, nicht Vorgabe).
+ * Bei Intervallen und AMRAP bleiben die ursprünglichen Vorgabesätze (die Runden sind Ergebnis, nicht Vorgabe).
  */
 export function routineFromWorkout(original: RoutineExerciseData[], draft: DraftExercise[]): RoutineExerciseData[] {
   const pairs = pairUp(original, draft);
   return draftToRoutineExercises(draft).map((e, i) => {
-    if (!e.interval) return e;
+    if (!roundsAreResult(draft[i])) return e;
     const p = pairs[i];
     return { ...e, sets: p !== null ? original[p].sets : e.sets.slice(0, 1) };
   });
@@ -95,12 +98,13 @@ export function mergeValues(original: RoutineExerciseData[], draft: DraftExercis
   const pairs = pairUp(original, draft);
   return original.map((o, oi) => {
     const d = draft[pairs.indexOf(oi)];
-    if (!d || d.interval) return o;
+    if (!d || roundsAreResult(d)) return o;
     return {
       ...o,
       sets: o.sets.map((s, si) => {
-        const done = d.sets[si];
-        if (!done?.completed) return s;
+        const raw = d.sets[si];
+        if (!raw?.completed) return s;
+        const done = withoutSetTime(raw);
         return { type: s.type, weight: done.weight, reps: done.reps, repsRight: done.repsRight, duration: done.duration, distance: done.distance };
       }),
     };

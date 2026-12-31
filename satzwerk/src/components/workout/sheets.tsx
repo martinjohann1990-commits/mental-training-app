@@ -13,6 +13,7 @@ import { useColors } from '@/theme/use-theme';
 
 import { Sheet, SheetItem } from '../sheet';
 import { AppText, Button, Chip, ChipRow, Segmented, TextField, ToggleRow } from '../ui';
+import { DurationCell } from './inputs';
 
 export const REST_OPTIONS = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
 
@@ -102,6 +103,8 @@ export function SetDetailSheet({
   onPatch,
   onDelete,
   showRpe,
+  showTime,
+  onStartTimer,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -109,6 +112,9 @@ export function SetDetailSheet({
   onPatch: (patch: Partial<DraftSet>) => void;
   onDelete: () => void;
   showRpe: boolean;
+  /** Satzzeit eintragen; nur bei Übungen ohne eigenes Zeitfeld. */
+  showTime: boolean;
+  onStartTimer?: () => void;
 }) {
   if (!set) return null;
   return (
@@ -142,6 +148,19 @@ export function SetDetailSheet({
             10 = nichts mehr drin · 8 = noch 2 Wdh. möglich
           </AppText>
         </>
+      )}
+      {showTime && (
+        <View style={{ marginTop: spacing.lg, gap: spacing.xs }}>
+          <AppText variant="label" muted>
+            Satzzeit (Min:Sek, optional)
+          </AppText>
+          <DurationCell accessibilityLabel="Satzzeit" value={set.duration} onChange={(duration) => onPatch({ duration })} />
+        </View>
+      )}
+      {onStartTimer && !set.completed && (
+        <View style={{ marginTop: spacing.md }}>
+          <Button title="Stoppuhr für diesen Satz starten" icon="timer-play-outline" variant="secondary" small onPress={onStartTimer} />
+        </View>
       )}
       <View style={{ marginTop: spacing.lg }}>
         <TextField

@@ -13,6 +13,7 @@ import {
   newKey,
   normalizeGroups,
   type SetValues,
+  withoutSetTime,
 } from './workout';
 import type { PlannedSet } from './strength';
 
@@ -28,6 +29,63 @@ function mapExercise(list: ExerciseList, exKey: string, fn: (e: DraftExercise) =
 
 export function addExercises(list: ExerciseList, exerciseIds: string[], restSeconds?: number): ExerciseList {
   return [...list, ...exerciseIds.map((id) => newDraftExercise(id, restSeconds))];
+}
+
+/** Übungen, die einen Block bilden (gleiche Block-ID), als zusammenhängende Abschnitte. */
+export type Segment = { key: string; block: DraftExercise['block']; exercises: DraftExercise[] };
+export function segments(list: ExerciseList): Segment[] {
+  const out: Segment[] = [];
+  for (const e of list) {
+    const last = out[out.length - 1];
+    if (e.block && last?.block?.id === e.block.id) last.exercises.push(e);
+    else out.push({ key: e.key, block: e.block ?? null, exercises: [e] });
+  }
+  return out;
+}
+
+export type BlockPosition = 'start' | 'next' | 'end';
+
+/** Stelle in der Liste; „next“ = nach der Übung, bei der zuletzt etwas abgehakt wurde. Supersätze und Blöcke werden nicht zerteilt. */
+export function blockIndex(list: ExerciseList, position: BlockPosition): number {
+  if (position === 'start') return 0;
+  if (position === 'end') return list.length;
+  let i = list.findLastIndex((e) => e.sets.some((s) => s.completed)) + 1;
+  while (i > 0 && i < list.length) {
+    const [a, b] = [list[i - 1], list[i]];
+    const same = (a.supersetGroup !== null && a.supersetGroup === b.supersetGroup) || (!!a.block && a.block.id === b.block?.id);
+    if (!same) break;
+    i += 1;
+  }
+  return i;
+}
+
+/** Setzt fertige Übungen (Warm-up, Finisher …) ein; ihre Supersatz-Nummern werden an die Liste angepasst. */
+export function insertExercises(list: ExerciseList, added: ExerciseList, position: BlockPosition): ExerciseList {
+  const offset = Math.max(0, ...list.map((e) => e.supersetGroup ?? 0));
+  const at = blockIndex(list, position);
+  const block = added.map((e) => (e.supersetGroup === null ? e : { ...e, supersetGroup: e.supersetGroup + offset }));
+  return regroupByAdjacency([...list.slice(0, at), ...block, ...list.slice(at)]);
+}
+
+/** Entfernt die Übungen eines Blocks; bereits abgehakte Sätze bleiben. */
+export function removeBlock(list: ExerciseList, keys: string[]): ExerciseList {
+  return normalizeGroups(
+    list.flatMap((e) => {
+      if (!keys.includes(e.key)) return [e];
+      const done = e.sets.filter((s) => s.completed);
+      return done.length ? [{ ...e, sets: done }] : [];
+    }),
+  );
+}
+
+/** Alle offenen Sätze dieser Übungen abhaken (z. B. Warm-up erledigt). */
+export function completeSets(list: ExerciseList, keys: string[]): ExerciseList {
+  return list.map((e) => (keys.includes(e.key) ? { ...e, sets: e.sets.map((s) => ({ ...s, completed: true })) } : e));
+}
+
+/** Gewicht in alle offenen Sätze einer Übung eintragen (Block-Ansicht). */
+export function setOpenWeights(list: ExerciseList, exKey: string, weight: number | null): ExerciseList {
+  return mapExercise(list, exKey, (e) => ({ ...e, sets: e.sets.map((s) => (s.completed ? s : { ...s, weight })) }));
 }
 
 export function removeExercise(list: ExerciseList, exKey: string): ExerciseList {
@@ -176,11 +234,8 @@ export function addSet(list: ExerciseList, exKey: string): ExerciseList {
     const last = e.sets[e.sets.length - 1];
     const s = emptySet(last?.type === 'warmup' ? 'normal' : (last?.type ?? 'normal'));
     if (last) {
-      s.weight = last.weight;
-      s.reps = last.reps;
-      s.repsRight = last.repsRight;
-      s.duration = last.duration;
-      s.distance = last.distance;
+      const { weight, reps, repsRight, duration, distance } = withoutSetTime(last);
+      Object.assign(s, { weight, reps, repsRight, duration, distance });
     }
     return { ...e, sets: [...e.sets, s] };
   });

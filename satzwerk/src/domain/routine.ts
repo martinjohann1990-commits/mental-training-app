@@ -1,4 +1,4 @@
-import { emptySet, type DraftExercise, newKey, normalizeGroups, type SetValues } from './workout';
+import { emptySet, type DraftExercise, newKey, normalizeGroups, type SetValues, withoutSetTime, type WorkoutBlock } from './workout';
 
 /** Struktur, wie sie in der Routine gespeichert wird (identisch zu db/schema RoutineExercise). */
 export type RoutineExerciseData = {
@@ -7,6 +7,7 @@ export type RoutineExerciseData = {
   restSeconds: number;
   note: string;
   interval: DraftExercise['interval'];
+  block?: WorkoutBlock | null;
   sets: (SetValues & { type: DraftExercise['sets'][number]['type'] })[];
 };
 
@@ -20,6 +21,7 @@ export function routineToDraftExercises(exercises: RoutineExerciseData[]): Draft
       restSeconds: e.restSeconds,
       note: e.note,
       interval: e.interval,
+      block: e.block ?? null,
       sets: (e.sets.length > 0 ? e.sets : [{ ...emptySet() }]).map((s) => ({
         ...emptySet(s.type),
         weight: s.weight,
@@ -61,7 +63,7 @@ export function prefillFromLast(exercises: DraftExercise[], last: LastSets): Dra
         const p = s.type === 'warmup' ? warm[w++] : (work[n++] ?? (uniform ? work[work.length - 1] : undefined));
         if (!p) return s;
         if (p.weight !== null) return { ...s, weight: p.weight };
-        if (s.weight !== null || s.type === 'warmup' || e.interval) return s;
+        if (s.weight !== null || s.type === 'warmup' || e.interval || e.block) return s;
         return {
           ...s,
           reps: max(s.reps, p.reps),
@@ -83,8 +85,11 @@ export function draftToRoutineExercises(exercises: DraftExercise[], onlyComplete
       restSeconds: e.restSeconds,
       note: e.note,
       interval: e.interval,
+      // Das Ergebnis gehört zum Workout, nicht zur Vorlage.
+      ...(e.block ? { block: { id: e.block.id, name: e.block.name, kind: e.block.kind, timer: e.block.timer } } : {}),
       sets: e.sets
         .filter((s) => !onlyCompleted || s.completed)
+        .map(withoutSetTime)
         .map((s) => ({
           type: s.type,
           weight: s.weight,

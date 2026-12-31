@@ -85,6 +85,14 @@ Eigene Uhr-App unter [`wear/`](wear/README.md): Routinen starten, Sätze abhaken
 Handy-Seite: Modul `modules/watch`, Regeln in `src/domain/watch.ts`, Ablauf in `src/lib/watch-sync.ts`, Status unter
 Einstellungen → Pixel Watch.
 
+### Zeiten, Bausteine und fertige Workouts (1.5.0)
+
+- **Stoppuhr je Satz**: zählt hoch oder von einer Vorgabe herunter, läuft auf Zeitstempeln (auch im Hintergrund), lässt sich anhalten und startet danach die Pause. Gemessene Satzzeiten an Wiederholungssätzen sind reine Notiz: Sie landen weder in Routinen noch in Rekorden (`withoutSetTime`, `holdTime`).
+- **Cardio** als eigene Erfassungsart: Distanz und Zeit mit Tempo je Gerät (`src/domain/cardio.ts`), Bestzeiten je Distanz. Ruderergometer mit Split je 500 m und Watt (2,80 / (s/m)³).
+- **Bausteine** (Warm-up, Finisher, Cool-down) in `src/data/library.ts`: in Routinen und im laufenden Workout einfügbar. Ablauf geführt, Intervall, EMOM, AMRAP oder auf Zeit (`src/domain/block.ts`, `block-runner.tsx`). Aufwärmsätze zählen nicht ins Volumen.
+- **Fertige Workouts und Pläne** (`/library`) mit Filter nach Equipment, Dauer und Niveau. Pläne werden als Ordner mit Routinen angelegt.
+- Die Uhr zeigt Bausteine als normale Übungen; das Format hat sich nicht geändert, die Uhr-App bleibt 1.0.1.
+
 ## APK / Updates
 - APK-Builds über EAS (`eas.json`, Profil `preview`), Projekt: https://expo.dev/accounts/martinjo90/projects/satzwerk
 - Updates ohne Neuinstallation über EAS Update (Kanal `preview`), solange keine neuen nativen Module dazukommen

@@ -124,7 +124,7 @@ export default function ReviewScreen() {
                     <ListRow
                       icon="trophy-outline"
                       title={map.get(p.exerciseId)?.name ?? 'Übung'}
-                      subtitle={`${PR_LABELS[p.kind]}: ${formatPRValue(p.kind, p.value, unit)}`}
+                      subtitle={`${PR_LABELS[p.kind]}: ${formatPRValue(p.kind, p.value, unit, p.exerciseId)}`}
                       onPress={() => router.push({ pathname: '/workout/[id]', params: { id: p.workoutId } })}
                     />
                   </View>

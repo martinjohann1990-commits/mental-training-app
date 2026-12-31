@@ -4,11 +4,12 @@ import { View } from 'react-native';
 
 import type { HistoryData } from '@/db/repo/history';
 import type { PreviousSet } from '@/db/repo/workouts';
+import { applyAmrap, applyBlockSets } from '@/domain/block';
 import * as ops from '@/domain/draft-ops';
 import { PROFILE_BY_EXERCISE } from '@/domain/form/profiles';
 import type { LiveRecord } from '@/domain/live-records';
 import { currentOneRepMax, FREE_WEIGHT, lastWorkSets, type Suggestion, suggestSet, warmupPlan, type WeightRule } from '@/domain/strength';
-import { type DraftExercise, type DraftSet, type IntervalConfig, toggleSupersetWithNext } from '@/domain/workout';
+import { type DraftExercise, type DraftSet, fieldsFor, type IntervalConfig, toggleSupersetWithNext } from '@/domain/workout';
 import { useActiveEquipment } from '@/hooks/use-equipment';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
 import { useWeightRules } from '@/hooks/use-weight-rules';
@@ -18,7 +19,10 @@ import { spacing } from '@/theme/colors';
 
 import { ExercisePicker } from '../exercise-picker';
 import { AppText, Button } from '../ui';
+import { BlockCard } from './block-card';
+import { BlockRunner } from './block-runner';
 import { type CardMode, ExerciseCard } from './exercise-card';
+import { InsertBlockModal } from './insert-block';
 import { IntervalTimer } from './interval-timer';
 import { OneRepMaxSheet } from './one-rep-max';
 import { ReorderSheet } from './reorder-sheet';
@@ -34,13 +38,16 @@ type Props = {
   records?: ReadonlyMap<string, LiveRecord>;
   /** Nur im Workout-Modus. */
   onToggleSet?: (exKey: string, setKey: string) => void;
+  /** Stoppuhr für einen Satz starten (Workout-Modus). */
+  onStartTimer?: (exKey: string, setKey: string) => void;
+  timedSet?: string | null;
   onIntervalResult?: (exKey: string, config: IntervalConfig, totalReps: number | null) => void;
 };
 
 const GROUP_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** Übungsliste mit allen Bearbeitungs-Sheets. Gemeinsam für Live-Workout und Routinen-Editor. */
-export function ExerciseListEditor({ mode, exercises, onChange, previous, history, records, onToggleSet, onIntervalResult }: Props) {
+export function ExerciseListEditor({ mode, exercises, onChange, previous, history, records, onToggleSet, onStartTimer, timedSet, onIntervalResult }: Props) {
   const map = useExerciseMap();
   const unit = useSettings((s) => s.unit);
   const equipment = useActiveEquipment();
@@ -52,10 +59,13 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
   const [reorderOpen, setReorderOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<{ ex: string; view: 'main' | 'rest' } | null>(null);
   const [setFor, setSetFor] = useState<{ ex: string; set: string } | null>(null);
-  const [weightFor, setWeightFor] = useState<{ ex: string; set: string } | null>(null);
+  const [weightFor, setWeightFor] = useState<{ ex: string; set: string; all?: boolean } | null>(null);
   const [following, setFollowing] = useState(mode !== 'log');
   const [platesFor, setPlatesFor] = useState<string | null>(null);
   const [intervalFor, setIntervalFor] = useState<string | null>(null);
+  const [insertOpen, setInsertOpen] = useState(false);
+  /** Erste Übung des Blocks, dessen Ablauf läuft. */
+  const [runFor, setRunFor] = useState<string | null>(null);
   const [oneRmFor, setOneRmFor] = useState<string | null>(null);
 
   /** Gewichtsregel, 1RM und Vorschlag je Übung (nur bei Gewicht × Wdh. sinnvoll). */
@@ -105,6 +115,10 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
   const intervalEx = exercises.find((e) => e.key === intervalFor);
   const platesEx = exercises.find((e) => e.key === platesFor);
 
+  const segments = ops.segments(exercises);
+  const running = segments.find((s) => s.key === runFor);
+  const setLogging = setEx ? (map.get(setEx.exerciseId)?.loggingType ?? 'weight_reps') : 'weight_reps';
+
   const patchSet = (exKey: string, setKey: string, patch: Partial<DraftSet>) =>
     onChange((l) => ops.patchSet(l, exKey, setKey, patch));
 
@@ -122,6 +136,12 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
     showSnack(`${nameOf(ex)} entfernt`, { label: 'Rückgängig', onPress: () => onChange((l) => ops.restoreExercise(l, before, ex.key)) });
   };
 
+  const removeBlock = (segment: ops.Segment) => {
+    const before = exercises;
+    onChange((l) => ops.removeBlock(l, segment.exercises.map((e) => e.key)));
+    showSnack(`${segment.block?.name ?? 'Block'} entfernt`, { label: 'Rückgängig', onPress: () => onChange(() => before) });
+  };
+
   const insertWarmup = (ex: DraftExercise) => {
     const plan = coach.get(ex.key)?.warmup ?? [];
     onChange((l) => ops.setWarmups(l, ex.key, plan));
@@ -137,14 +157,13 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
           <Button title="Ordnen" icon="sort" variant="ghost" small onPress={() => setReorderOpen(true)} />
         </View>
       )}
-      {exercises.map((ex) => {
-        const info = map.get(ex.exerciseId);
-        return (
+      {segments.map((segment) => {
+        const cards = segment.exercises.map((ex) => (
           <ExerciseCard
             key={ex.key}
             mode={mode}
             exercise={ex}
-            info={info}
+            info={map.get(ex.exerciseId)}
             unit={unit}
             previous={ops.alignPrevious(ex.sets, previous?.[ex.exerciseId])}
             suggestion={coach.get(ex.key)?.suggestion}
@@ -165,11 +184,68 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
             onRemoveSet={(setKey) => removeSet(ex, setKey)}
             onToggleSet={onToggleSet ? (setKey) => onToggleSet(ex.key, setKey) : undefined}
             onStartInterval={ex.interval && onIntervalResult ? () => setIntervalFor(ex.key) : undefined}
+            onStartTimer={onStartTimer ? (setKey) => onStartTimer(ex.key, setKey) : undefined}
+            timedSet={timedSet}
           />
+        ));
+        const { block } = segment;
+        if (!block) return cards;
+        const keys = segment.exercises.map((e) => e.key);
+        return (
+          <BlockCard
+            key={segment.key}
+            mode={mode}
+            block={block}
+            exercises={segment.exercises}
+            infoOf={(id) => map.get(id)}
+            unit={unit}
+            onStart={mode === 'workout' ? () => setRunFor(segment.key) : undefined}
+            onCompleteAll={mode === 'workout' ? () => onChange((l) => ops.completeSets(l, keys)) : undefined}
+            onToggleSet={onToggleSet}
+            onPickWeight={(exKey) => {
+              const ex = segment.exercises.find((e) => e.key === exKey);
+              const set = ex?.sets.find((s) => !s.completed) ?? ex?.sets[0];
+              if (set) setWeightFor({ ex: exKey, set: set.key, all: true });
+            }}
+            onRemove={() => removeBlock(segment)}>
+            {cards}
+          </BlockCard>
         );
       })}
 
       <Button title="Übung hinzufügen" icon="plus" variant="secondary" onPress={() => setPickerOpen(true)} />
+      {mode !== 'log' && <Button title="Warm-up oder Finisher einfügen" icon="playlist-plus" variant="secondary" onPress={() => setInsertOpen(true)} />}
+
+      {insertOpen && (
+        <InsertBlockModal
+          started={exercises.some((e) => e.sets.some((s) => s.completed))}
+          empty={exercises.length === 0}
+          history={history}
+          onClose={() => setInsertOpen(false)}
+          onInsert={(added, position, name) => {
+            const keys = added.map((e) => e.key);
+            onChange((l) => ops.insertExercises(l, added, position));
+            setInsertOpen(false);
+            showSnack(`${name} eingefügt`, { label: 'Rückgängig', onPress: () => onChange((l) => ops.removeBlock(l, keys)) });
+          }}
+        />
+      )}
+
+      {running?.block && (
+        <BlockRunner
+          block={running.block}
+          exercises={running.exercises}
+          infoOf={(id) => map.get(id)}
+          unit={unit}
+          onClose={() => setRunFor(null)}
+          onFinish={(result, sets) => {
+            const keys = running.exercises.map((e) => e.key);
+            const timer = running.block?.timer;
+            onChange((l) => (sets ? applyBlockSets(l, keys, sets, result, timer?.mode === 'interval' ? timer.work : null) : applyAmrap(l, keys, result)));
+            setRunFor(null);
+          }}
+        />
+      )}
 
       <ExercisePicker
         visible={pickerOpen}
@@ -286,6 +362,15 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
         visible={!!setObj}
         set={setObj}
         showRpe={mode !== 'routine'}
+        showTime={mode !== 'routine' && !fieldsFor(setLogging).includes('duration')}
+        onStartTimer={
+          onStartTimer && setFor
+            ? () => {
+                onStartTimer(setFor.ex, setFor.set);
+                setSetFor(null);
+              }
+            : undefined
+        }
         onClose={() => setSetFor(null)}
         onPatch={(patch) => setFor && patchSet(setFor.ex, setFor.set, patch)}
         onDelete={() => {
@@ -306,7 +391,7 @@ export function ExerciseListEditor({ mode, exercises, onChange, previous, histor
         onFollowingChange={setFollowing}
         onClose={() => setWeightFor(null)}
         onPick={(kg) => {
-          if (weightFor) onChange((l) => ops.setWeight(l, weightFor.ex, weightFor.set, kg, following));
+          if (weightFor) onChange((l) => (weightFor.all ? ops.setOpenWeights(l, weightFor.ex, kg) : ops.setWeight(l, weightFor.ex, weightFor.set, kg, following)));
           setWeightFor(null);
         }}
       />

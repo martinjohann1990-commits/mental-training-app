@@ -128,6 +128,8 @@ export default function RootLayout() {
           <Stack.Screen name="settings/equipment/index" options={{ title: 'Mein Equipment' }} />
           <Stack.Screen name="settings/equipment/[id]" options={{ title: 'Equipment-Profil' }} />
           <Stack.Screen name="routine/[id]" options={{ title: 'Routine' }} />
+          <Stack.Screen name="library/index" options={{ title: 'Fertige Workouts' }} />
+          <Stack.Screen name="library/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="workout/active" options={{ title: 'Workout', gestureEnabled: false }} />
           <Stack.Screen name="workout/finish" options={{ title: 'Workout abschließen', presentation: 'modal' }} />
           <Stack.Screen name="workout/edit" options={{ title: 'Workout bearbeiten' }} />

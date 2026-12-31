@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FormScrollView, KeyboardScreen } from '@/components/form-scroll';
 import { ExerciseListEditor } from '@/components/workout/exercise-list-editor';
 import { RestBar, useNow } from '@/components/workout/rest-bar';
+import { SetTimerBar } from '@/components/workout/set-timer-bar';
 import { AppText, Button, EmptyState, TextField } from '@/components/ui';
 import { type PreviousSet, previousSetsFor } from '@/db/repo/workouts';
 import { alignPrevious } from '@/domain/draft-ops';
@@ -13,7 +14,7 @@ import { liveRecords } from '@/domain/live-records';
 import { PR_LABELS } from '@/domain/stats';
 import { formatDuration, formatVolume } from '@/domain/units';
 import { nextExerciseAfter } from '@/domain/watch';
-import { workoutSummary } from '@/domain/workout';
+import { fieldsFor, workoutSummary } from '@/domain/workout';
 import { useExerciseMap } from '@/hooks/use-exercise-map';
 import { useHistory } from '@/hooks/use-history';
 import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
@@ -162,7 +163,25 @@ export default function ActiveWorkoutScreen() {
             const record = history && now ? liveRecords(history.sets, now.exercises).get(setKey) : undefined;
             if (!record) return tapFeedback();
             celebrate();
-            showSnack(`🏆 Neuer Rekord! ${info?.name ?? 'Übung'} – ${PR_LABELS[record.kind]}: ${formatPRValue(record.kind, record.value, unit)}`);
+            showSnack(`🏆 Neuer Rekord! ${info?.name ?? 'Übung'} – ${PR_LABELS[record.kind]}: ${formatPRValue(record.kind, record.value, unit, ex.exerciseId)}`);
+          }}
+          timedSet={draft.timer?.set ?? null}
+          onStartTimer={(exKey, setKey) => {
+            const ex = draft.exercises.find((e) => e.key === exKey);
+            const idx = ex?.sets.findIndex((s) => s.key === setKey) ?? -1;
+            if (!ex || idx < 0) return;
+            const loggingType = map.get(ex.exerciseId)?.loggingType ?? 'weight_reps';
+            Keyboard.dismiss();
+            store.startSetTimer({
+              ex: exKey,
+              set: setKey,
+              // Nur bei Übungen mit eigenem Zeitfeld ist die Dauer eine Vorgabe.
+              target: fieldsFor(loggingType).includes('duration') ? ex.sets[idx].duration : null,
+              autoStop: loggingType === 'duration',
+              loggingType,
+              fallback: alignPrevious(ex.sets, previous[ex.exerciseId])[idx] ?? null,
+              next: nextExerciseName(exKey, setKey) ?? null,
+            });
           }}
           onIntervalResult={(exKey, config, reps) => store.applyInterval(exKey, config, reps)}
         />
@@ -180,8 +199,13 @@ export default function ActiveWorkoutScreen() {
         />
       </FormScrollView>
 
-      {store.hint && !draft.rest && <HintBar key={store.hint.id} text={store.hint.text} onDone={store.clearHint} />}
-      {draft.rest && (
+      {store.hint && !draft.rest && !draft.timer && <HintBar key={store.hint.id} text={store.hint.text} onDone={store.clearHint} />}
+      {draft.timer && (
+        <View style={[styles.restWrap, { bottom: Math.max(insets.bottom, spacing.md) }]}>
+          <SetTimerBar timer={draft.timer} name={map.get(draft.exercises.find((e) => e.key === draft.timer?.ex)?.exerciseId ?? '')?.name ?? 'Satz'} />
+        </View>
+      )}
+      {draft.rest && !draft.timer && (
         <View style={[styles.restWrap, { bottom: Math.max(insets.bottom, spacing.md) }]}>
           <RestBar rest={draft.rest} onAdjust={store.adjustRest} onSkip={store.skipRest} />
         </View>

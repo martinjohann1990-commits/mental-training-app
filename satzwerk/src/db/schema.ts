@@ -8,7 +8,7 @@ import type { FormImage } from '@/domain/form/report';
 import type { GoalType } from '@/domain/goals';
 import type { HabitFrequency, HabitKind } from '@/domain/habits';
 import type { WoopOutcome } from '@/domain/woop';
-import type { IntervalConfig, SetType, SetValues } from '@/domain/workout';
+import type { IntervalConfig, SetType, SetValues, WorkoutBlock } from '@/domain/workout';
 
 const timestamps = {
   createdAt: integer('created_at', { mode: 'timestamp_ms' })
@@ -72,6 +72,8 @@ export type RoutineExercise = {
   restSeconds: number;
   note: string;
   interval: IntervalConfig | null;
+  /** Warm-up, Finisher usw. (fehlt bei älteren Routinen). */
+  block?: WorkoutBlock | null;
   sets: RoutineSet[];
 };
 
@@ -121,6 +123,7 @@ export const workoutExercises = sqliteTable(
     restSeconds: integer('rest_seconds').notNull(),
     note: text('note').notNull().default(''),
     interval: text('interval', { mode: 'json' }).$type<IntervalConfig | null>(),
+    block: text('block', { mode: 'json' }).$type<WorkoutBlock | null>(),
   },
   (t) => [index('wex_workout_idx').on(t.workoutId), index('wex_exercise_idx').on(t.exerciseId)],
 );

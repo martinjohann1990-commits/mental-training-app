@@ -1,7 +1,9 @@
+import { formatDistance, formatSpeed } from '@/domain/cardio';
 import type { PRKind } from '@/domain/stats';
-import { formatDuration, formatNumber, formatVolume, formatWeight, type Unit } from '@/domain/units';
+import { formatDuration, formatVolume, formatWeight, type Unit } from '@/domain/units';
 
-export function formatPRValue(kind: PRKind, value: number, unit: Unit): string {
+/** `exerciseId` bestimmt bei Cardio die übliche Einheit (/500 m, /km, km/h). */
+export function formatPRValue(kind: PRKind, value: number, unit: Unit, exerciseId: string): string {
   switch (kind) {
     case 'weight':
     case 'e1rm':
@@ -11,7 +13,9 @@ export function formatPRValue(kind: PRKind, value: number, unit: Unit): string {
     case 'duration':
       return formatDuration(value);
     case 'distance':
-      return `${formatNumber(value)} m`;
+      return formatDistance(value, exerciseId);
+    case 'speed':
+      return formatSpeed(value, exerciseId);
     case 'reps':
       return `${value} Wdh.`;
   }

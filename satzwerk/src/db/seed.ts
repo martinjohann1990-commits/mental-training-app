@@ -41,6 +41,16 @@ export async function seedDatabase(db: Db): Promise<void> {
       ]);
     }
 
+    // Das Ruderergometer kam in 1.5.0 als eigenes Gerät dazu: einmalig in allen vorhandenen Profilen einschalten.
+    const ROWER_ADDED = 'rowerAdded';
+    if ((await tx.select().from(settings).where(eq(settings.key, ROWER_ADDED))).length === 0) {
+      for (const p of await tx.select().from(equipmentProfiles)) {
+        if (!Array.isArray(p.config?.available) || p.config.available.includes('rower')) continue;
+        await tx.update(equipmentProfiles).set({ config: { ...p.config, available: [...p.config.available, 'rower'] } }).where(eq(equipmentProfiles.id, p.id));
+      }
+      await tx.insert(settings).values({ key: ROWER_ADDED, value: true });
+    }
+
     const defaults: Record<string, unknown> = { unit: 'kg', theme: 'dark', activeProfileId: 'home' };
     for (const [key, value] of Object.entries(defaults)) {
       const existing = await tx.select().from(settings).where(eq(settings.key, key));

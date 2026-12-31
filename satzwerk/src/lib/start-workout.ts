@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 
-import { getRoutine } from '@/db/repo/routines';
+import { createRoutine, getRoutine } from '@/db/repo/routines';
 import { lastRoutineSets } from '@/db/repo/workouts';
-import { prefillFromLast, routineToDraftExercises } from '@/domain/routine';
+import { draftToRoutineExercises, prefillFromLast, routineToDraftExercises } from '@/domain/routine';
 import type { DraftExercise } from '@/domain/workout';
 import { useActiveWorkout } from '@/stores/active-workout';
 import { useSettings } from '@/stores/settings';
@@ -24,6 +24,10 @@ export function startWorkoutFrom(name: string, exercises: DraftExercise[], routi
     go();
   }
 }
+
+/** Speichert fertige Übungen als Routine; `folderId` für Pläne aus mehreren Workouts. */
+export const saveAsRoutine = (name: string, notes: string, exercises: DraftExercise[], folderId: string | null = null): Promise<string> =>
+  createRoutine({ name, notes, folderId, exercises: draftToRoutineExercises(exercises), source: 'library' });
 
 /** Startet eine Routine; Gewichte vom letzten Mal werden eingetragen (abschaltbar in den Einstellungen). */
 export async function startRoutine(id: string): Promise<void> {

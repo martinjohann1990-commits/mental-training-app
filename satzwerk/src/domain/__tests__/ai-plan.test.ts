@@ -247,3 +247,15 @@ describe('Fremdes JSON-Format (z. B. Gemini)', () => {
     expect(parsePlanResponse('{"tipps": ["viel trinken"]}')).toMatchObject({ ok: false, code: 'no_routines' });
   });
 });
+
+describe('Cardio und Ruderergometer', () => {
+  const lib = [{ id: 'rowing_machine', name: 'Ruderergometer (Rudergerät)' }, { id: 'kb_row', name: 'KB Rudern einarmig' }, { id: 'inverted_row', name: 'Umgekehrtes Rudern' }];
+  it.each(['Rudergerät', 'Ruderergometer', 'Ruder-Ergometer', 'Rowing Machine', 'Ruderergometer (Rudergerät)'])('ordnet „%s“ zu', (name) => {
+    expect(matchExercise(name, lib).id).toBe('rowing_machine');
+  });
+  it('Cardio bekommt Distanz und Zeit, aber keine Wiederholungen', () => {
+    const base = { name: 'x', sets: 1, warmupSets: 0, repsMax: 10, repsText: null, weightKg: null, restSec: 60, supersetGroup: null, interval: null, notes: '', newExercise: null };
+    expect(toRoutineExercise({ ...base, repsMin: 10, durationSec: 120, distanceM: 500 }, 'rowing_machine', 'cardio', null).sets[0]).toMatchObject({ reps: null, duration: 120, distance: 500 });
+    expect(toRoutineExercise({ ...base, repsMin: 10, durationSec: 40, distanceM: 5 }, 'push_up', 'weight_reps', null).sets[0]).toMatchObject({ reps: 10, duration: null, distance: null });
+  });
+});

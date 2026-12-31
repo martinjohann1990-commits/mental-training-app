@@ -7,7 +7,10 @@ import { buzz } from '@/lib/rest-alerts';
 import { useActiveWorkout } from '@/stores/active-workout';
 import { spacing } from '@/theme/colors';
 
+import { setTimerSeconds, type SetTimer } from '@/domain/workout';
+
 import { RestBar, useNow } from './rest-bar';
+import { SetTimerBar } from './set-timer-bar';
 
 const TABS = ['/', '/history', '/exercises', '/stats', '/profile'];
 
@@ -27,12 +30,25 @@ function openWorkout() {
 /** Überwacht die Pause in der ganzen App: Töne, automatisches Ende und Leiste außerhalb des Workouts. */
 export function RestHost() {
   const rest = useActiveWorkout((s) => s.draft?.rest);
-  const { adjustRest, skipRest } = useActiveWorkout.getState();
+  const timer = useActiveWorkout((s) => s.draft?.timer);
+  const { adjustRest, skipRest, finishSetTimer } = useActiveWorkout.getState();
   const bottom = useFloatingBottom();
   const path = usePathname();
-  if (!rest) return null;
   // Der Workout-Bildschirm zeigt seine eigene Leiste; beim Abschließen würde sie nur stören.
   const hidden = path === '/workout/active' || path === '/workout/finish';
+  if (timer) {
+    return (
+      <>
+        {timer.target !== null && timer.pausedAt === null && <SetAlarm timer={timer} target={timer.target} onAutoStop={finishSetTimer} />}
+        {!hidden && (
+          <View style={[styles.wrap, { bottom }]}>
+            <SetTimerBar timer={timer} name="Zum Workout" onOpen={openWorkout} />
+          </View>
+        )}
+      </>
+    );
+  }
+  if (!rest) return null;
   return (
     <>
       <RestAlarm endsAt={rest.endsAt} onEnd={skipRest} />
@@ -43,6 +59,27 @@ export function RestHost() {
       )}
     </>
   );
+}
+
+/** Vorgabezeit eines Satzes: 3-2-1, Signal am Ende; Halteübungen haken sich dann selbst ab. */
+function SetAlarm({ timer, target, onAutoStop }: { timer: SetTimer; target: number; onAutoStop: () => void }) {
+  const now = useNow();
+  const left = Math.ceil(target - setTimerSeconds(timer, now));
+  const last = useRef<number | null>(null);
+  const key = `${timer.set}-${target}`;
+  const firedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (left > 0 && left <= 3 && last.current !== left) {
+      last.current = left;
+      buzz('tick');
+    }
+    if (left <= 0 && firedFor.current !== key) {
+      firedFor.current = key;
+      if (left > -3) buzz('end');
+      if (timer.autoStop) onAutoStop();
+    }
+  }, [left, key, timer.autoStop, onAutoStop]);
+  return null;
 }
 
 function RestAlarm({ endsAt, onEnd }: { endsAt: number; onEnd: () => void }) {

@@ -151,7 +151,7 @@ export default function StatsScreen() {
               {i > 0 && <Divider />}
               <ListRow
                 icon="trophy-outline"
-                title={`${map.get(p.exerciseId)?.name ?? 'Übung'}: ${formatPRValue(p.kind, p.value, unit)}`}
+                title={`${map.get(p.exerciseId)?.name ?? 'Übung'}: ${formatPRValue(p.kind, p.value, unit, p.exerciseId)}`}
                 subtitle={`${PR_LABELS[p.kind]} · ${new Date(p.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}`}
                 onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: p.exerciseId } })}
               />

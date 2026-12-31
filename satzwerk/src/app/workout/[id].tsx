@@ -7,6 +7,8 @@ import { formatSetValues } from '@/components/workout/exercise-card';
 import { AppText, Button, Card, EmptyState, Icon } from '@/components/ui';
 import { createRoutine } from '@/db/repo/routines';
 import { deleteWorkout, detailToDraftExercises, getWorkoutDetail, type WorkoutDetail } from '@/db/repo/workouts';
+import { BLOCK_KINDS, describeResult } from '@/domain/block';
+import { describePace } from '@/domain/cardio';
 import { describeInterval } from '@/domain/interval';
 import { draftToRoutineExercises } from '@/domain/routine';
 import { formatMinutes, formatVolume } from '@/domain/units';
@@ -101,12 +103,22 @@ export default function WorkoutDetailScreen() {
         </Card>
       )}
 
-      {detail.exercises.map((e) => {
+      {detail.exercises.map((e, i) => {
+        const block = e.block && detail.exercises[i - 1]?.block?.id !== e.block.id ? e.block : null;
         const info = map.get(e.exerciseId);
         const fields = fieldsFor(info?.loggingType ?? 'weight_reps');
         let n = 0;
         return (
-          <Card key={e.id}>
+          <View key={e.id} style={{ gap: spacing.sm }}>
+          {block && (
+            <View style={{ marginTop: spacing.sm }}>
+              <AppText variant="label" muted style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                {BLOCK_KINDS[block.kind]} · {block.name}
+              </AppText>
+              {block.result && <AppText style={{ fontWeight: '700' }}>⏱ {describeResult(block.result)}</AppText>}
+            </View>
+          )}
+          <Card>
             <AppText variant="heading" accent>
               {info?.name ?? 'Übung'}
             </AppText>
@@ -120,7 +132,7 @@ export default function WorkoutDetailScreen() {
               .filter((p) => p.kind !== 'volume' || prs.filter((q) => q.exerciseId === e.exerciseId).length === 1)
               .map((p) => (
                 <AppText key={p.kind} variant="caption" style={{ fontWeight: '700' }}>
-                  🏆 {PR_LABELS[p.kind]}: {formatPRValue(p.kind, p.value, unit)}
+                  🏆 {PR_LABELS[p.kind]}: {formatPRValue(p.kind, p.value, unit, e.exerciseId)}
                 </AppText>
               ))}
             {e.note ? (
@@ -128,14 +140,17 @@ export default function WorkoutDetailScreen() {
                 {e.note}
               </AppText>
             ) : null}
-            {e.sets.map((s) => (
+            {e.sets.map((s) => {
+              const pace = info?.loggingType === 'cardio' ? describePace(e.exerciseId, s.distance, s.duration) : null;
+              return (
               <View key={s.id} style={{ flexDirection: 'row', gap: spacing.md }}>
                 <AppText style={{ width: 28, fontWeight: '800', textAlign: 'center' }}>
                   {s.type === 'normal' ? ++n : SET_TYPES[s.type].short}
                 </AppText>
                 <AppText style={{ flex: 1 }}>
-                  {formatSetValues(s, fields, unit)}
+                  {formatSetValues(s, fields, unit, e.exerciseId)}
                   {s.rpe !== null ? `  @${formatDecimal(s.rpe)}` : ''}
+                  {pace ? `  (${pace})` : ''}
                 </AppText>
                 {s.note ? (
                   <AppText variant="caption" muted numberOfLines={1} style={{ maxWidth: 120 }}>
@@ -143,8 +158,10 @@ export default function WorkoutDetailScreen() {
                   </AppText>
                 ) : null}
               </View>
-            ))}
+              );
+            })}
           </Card>
+          </View>
         );
       })}
 

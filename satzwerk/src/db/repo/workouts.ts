@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, gte, inArray, sql } from 'drizzle-orm';
 
 import type { LastSets } from '@/domain/routine';
 import type { DraftExercise, SetType, SetValues, WorkoutDraft } from '@/domain/workout';
-import { newKey, pruneDraft } from '@/domain/workout';
+import { newKey, pruneDraft, withoutSetTime } from '@/domain/workout';
 import { newId } from '@/lib/id';
 
 import { db } from '../client';
@@ -24,6 +24,7 @@ async function insertExercises(tx: Tx, workoutId: string, exercises: DraftExerci
       restSeconds: ex.restSeconds,
       note: ex.note,
       interval: ex.interval,
+      block: ex.block ?? null,
     });
     if (ex.sets.length > 0) {
       await tx.insert(workoutSets).values(
@@ -150,6 +151,7 @@ export async function getWorkoutDetail(id: string): Promise<WorkoutDetail | null
       restSeconds: e.restSeconds,
       note: e.note,
       interval: e.interval ?? null,
+      block: e.block ?? null,
       sets: sets
         .filter((s) => s.workoutExerciseId === e.id)
         .map((s) => ({
@@ -176,7 +178,8 @@ export function detailToDraftExercises(d: WorkoutDetail, keepDetails = false): D
     restSeconds: e.restSeconds,
     note: e.note,
     interval: e.interval,
-    sets: e.sets.map((s) => ({
+    block: e.block && (keepDetails ? e.block : { ...e.block, result: null }),
+    sets: e.sets.map((s) => (keepDetails ? s : withoutSetTime(s))).map((s) => ({
       key: newKey(),
       type: s.type,
       weight: s.weight,

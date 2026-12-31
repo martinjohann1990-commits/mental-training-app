@@ -43,6 +43,13 @@
       "when": 1798323340161,
       "tag": "0005_form_checks_woop",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798705047905,
+      "tag": "0006_blocks",
+      "breakpoints": true
     }
   ]
 }

@@ -33,7 +33,7 @@ export function defaultEquipmentConfig(kind: 'home' | 'gym'): EquipmentConfig {
     };
   }
   return {
-    available: ['kettlebell', 'dumbbell', 'bench', 'pullup_bar', 'band', 'bodyweight'],
+    available: ['kettlebell', 'dumbbell', 'bench', 'pullup_bar', 'band', 'rower', 'bodyweight'],
     kettlebells: [12, 16, 24],
     dumbbells: { min: 2, max: 32, step: 1.5 },
     barbell: { barWeight: 20, plates: DEFAULT_PLATES },

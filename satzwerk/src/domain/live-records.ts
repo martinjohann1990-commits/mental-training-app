@@ -1,13 +1,13 @@
-import { estimate1RM, type HistorySet, type PRKind } from './stats';
+import { cardioSpeed, estimate1RM, holdTime, type HistorySet, type PRKind } from './stats';
 import type { DraftExercise, DraftSet } from './workout';
 
 export type LiveRecord = { kind: PRKind; value: number };
 
-type Kind = Extract<PRKind, 'weight' | 'e1rm' | 'reps' | 'duration' | 'distance'>;
+type Kind = Extract<PRKind, 'weight' | 'e1rm' | 'reps' | 'duration' | 'distance' | 'speed'>;
 type Values = Pick<HistorySet, 'type' | 'weight' | 'reps' | 'repsRight' | 'duration' | 'distance'>;
 
 /** Reihenfolge = Wichtigkeit: Schlägt ein Satz mehrere Bestwerte, zählt der erste. */
-const KINDS: Kind[] = ['weight', 'e1rm', 'reps', 'distance', 'duration'];
+const KINDS: Kind[] = ['weight', 'e1rm', 'reps', 'distance', 'duration', 'speed'];
 
 function valueOf(kind: Kind, s: Values): number | null {
   const loaded = (s.weight ?? 0) > 0;
@@ -20,9 +20,11 @@ function valueOf(kind: Kind, s: Values): number | null {
       // Mit Gewicht wären viele leichte Wdh. kein echter Rekord.
       return loaded ? null : (s.reps ?? 0) + (s.repsRight ?? 0) || null;
     case 'duration':
-      return loaded ? null : s.duration;
+      return loaded ? null : holdTime(s);
     case 'distance':
       return s.distance;
+    case 'speed':
+      return cardioSpeed(s);
   }
 }
 

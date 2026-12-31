@@ -7,7 +7,7 @@ import type { EquipmentConfig } from './equipment';
 import { normalizeSearch } from './exercise-filter';
 import type { RoutineExerciseData } from './routine';
 import { estimate1RM, type HistorySet } from './stats';
-import type { IntervalConfig, SetType } from './workout';
+import { fieldsFor, type IntervalConfig, type SetType } from './workout';
 
 // ── Profil & Prompts ──────────────────────────────────────────
 
@@ -81,7 +81,7 @@ ${SCHEMA_EXAMPLE}
   primary_muscle ∈ ${MUSCLE_KEYS.join(', ')}
   equipment ∈ ${EQUIPMENT_KEYS.filter((e) => e !== 'bodyweight').join(', ')} (leer = Körpergewicht)
   logging_type ∈ ${LOGGING_TYPE_KEYS.join(', ')}
-- "reps": Zahl oder Bereich als Text ("8-12"); bei Zeitübungen null und stattdessen "duration_sec".
+- "reps": Zahl oder Bereich als Text ("8-12"); bei Zeitübungen null und stattdessen "duration_sec". Bei Cardio (Laufen, Rudern, Rad) null und stattdessen "distance_m" und/oder "duration_sec"; Intervalle als mehrere Sätze mit "rest_sec".
 - "weight_kg": Startgewicht in kg oder null (bei Kettlebells/Kurzhanteln nur vorhandene Gewichte nutzen).
 - "superset_group": gleiche Zahl = Supersatz/Zirkel (z. B. 1), sonst null.
 - "interval": null oder {"mode":"emom","minutes":10,"reps_per_minute":8} | {"mode":"amrap","minutes":12} | {"mode":"tabata","work_sec":20,"rest_sec":10,"rounds":8}.
@@ -488,6 +488,8 @@ const SYNONYMS: [RegExp, string][] = [
   [/\bdumbbell[s]?\b/g, 'kurzhanteln'],
   [/\bbarbell\b/g, 'langhantel'],
   [/\bsquat[s]?\b/g, 'squat'],
+  // „Ruderergometer (Rudergerät)“ und die üblichen Kurzformen
+  [/\b(ruderergometer rudergeraet|ruderergometer|rudergeraet|ruder ergometer|rowing machine|rower|concept ?2)\b/g, 'ruderergometer'],
 ];
 
 function tokens(s: string): string[] {
@@ -536,14 +538,16 @@ export function toRoutineExercise(
   weightOptions: number[] | null,
 ): RoutineExerciseData {
   const weight = snapWeight(p.weightKg, weightOptions);
-  const usesReps = loggingType !== 'duration';
+  const fields = fieldsFor(loggingType);
+  const usesReps = fields.includes('reps');
   const set = (type: SetType) => ({
     type,
     weight: type === 'warmup' && weight !== null ? snapWeight(weight * 0.5, weightOptions) : weight,
     reps: usesReps ? (type === 'warmup' ? (p.repsMin ? Math.max(p.repsMin, 8) : null) : p.repsMin) : null,
     repsRight: loggingType === 'reps_per_side' && usesReps && type !== 'warmup' ? p.repsMin : null,
-    duration: p.durationSec,
-    distance: p.distanceM,
+    // Neben Wiederholungen wäre die Dauer eine Satzzeit und keine Vorgabe.
+    duration: fields.includes('duration') || p.repsMin === null ? p.durationSec : null,
+    distance: fields.includes('distance') ? p.distanceM : null,
   });
   const noteParts = [
     p.repsText && p.repsMin !== p.repsMax ? `${p.repsText} Wdh.` : p.repsText && p.repsMin === null ? p.repsText : null,

@@ -41,6 +41,30 @@ export type IntervalConfig =
   | { mode: 'amrap'; minutes: number }
   | { mode: 'tabata'; workSeconds: number; restSeconds: number; rounds: number };
 
+/**
+ * Ablauf eines Blocks (Warm-up, Finisher …) aus mehreren Übungen. Die Runden ergeben sich aus der Satzanzahl.
+ * guided = Schritt für Schritt, interval = feste Arbeits-/Pausenzeiten reihum, emom = jede Minute die nächste Übung.
+ */
+export type BlockTimer =
+  | { mode: 'guided' }
+  | { mode: 'interval'; work: number; rest: number }
+  | { mode: 'emom'; minutes: number }
+  | { mode: 'amrap'; minutes: number }
+  | { mode: 'fortime'; capMinutes: number | null };
+
+export type BlockKind = 'warmup' | 'finisher' | 'cooldown' | 'main';
+
+export type BlockResult = { seconds: number; rounds: number | null; extraReps: number | null };
+
+/** Steht an jeder Übung des Blocks; gleiche `id` = gehört zusammen. */
+export type WorkoutBlock = {
+  id: string;
+  name: string;
+  kind: BlockKind;
+  timer: BlockTimer | null;
+  result?: BlockResult | null;
+};
+
 export type DraftExercise = {
   key: string;
   exerciseId: string;
@@ -49,7 +73,25 @@ export type DraftExercise = {
   restSeconds: number;
   note: string;
   interval: IntervalConfig | null;
+  /** Fehlt in älteren gespeicherten Entwürfen. */
+  block?: WorkoutBlock | null;
   sets: DraftSet[];
+};
+
+/** Laufende Satz-Uhr. Alles für den Abschluss steckt drin, damit sie auch außerhalb des Workouts fertig werden kann. */
+export type SetTimer = {
+  ex: string;
+  set: string;
+  startedAt: number;
+  pausedAt: number | null;
+  /** Vorgabe in Sekunden. */
+  target: number | null;
+  /** Bei der Vorgabe von selbst beenden (Halteübungen) statt nur zu melden. */
+  autoStop: boolean;
+  loggingType: LoggingType;
+  fallback: SetValues | null;
+  next: string | null;
+  notificationId: string | null;
 };
 
 export type WorkoutDraft = {
@@ -58,6 +100,7 @@ export type WorkoutDraft = {
   startedAt: number;
   exercises: DraftExercise[];
   rest: { endsAt: number; total: number; notificationId: string | null } | null;
+  timer?: SetTimer | null;
 };
 
 export const DEFAULT_REST_SECONDS = 90;
@@ -94,13 +137,29 @@ export function fieldsFor(t: LoggingType): (keyof SetValues)[] {
       return ['duration'];
     case 'weight_duration_distance':
       return ['weight', 'distance', 'duration'];
+    case 'cardio':
+      return ['distance', 'duration'];
     case 'reps_per_side':
       return ['weight', 'reps', 'repsRight'];
   }
 }
 
-/** Ist ein Satz sinnvoll ausgefüllt (mind. ein Wert > 0)? */
+/**
+ * Satz als Vorgabe: Bei Wiederholungen ist die Dauer nur eine gemessene Satzzeit und gehört
+ * nicht in Routinen, neue Sätze oder das nächste Workout.
+ */
+export function withoutSetTime<T extends SetValues>(s: T): T {
+  return s.duration !== null && ((s.reps ?? 0) > 0 || (s.repsRight ?? 0) > 0) ? { ...s, duration: null } : s;
+}
+
+/** Vergangene Sekunden der Satz-Uhr. */
+export function setTimerSeconds(t: Pick<SetTimer, 'startedAt' | 'pausedAt'>, now: number): number {
+  return Math.max(0, ((t.pausedAt ?? now) - t.startedAt) / 1000);
+}
+
+/** Ist ein Satz sinnvoll ausgefüllt (mind. ein Wert > 0)? Eine Zeit allein reicht immer (Intervalle). */
 export function hasValues(s: SetValues, t: LoggingType): boolean {
+  if ((s.duration ?? 0) > 0) return true;
   return fieldsFor(t).some((f) => {
     if (f === 'weight') return false; // Gewicht allein reicht nicht
     const v = s[f];

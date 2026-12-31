@@ -169,7 +169,16 @@ async function apply(op: WatchOp): Promise<void> {
     if (draft?.startedAt === op.wid || (await workoutExistsAt(op.wid))) return;
     // Am Handy lief schon etwas (die Uhr war getrennt): abgehakte Sätze nicht verlieren.
     if (draft && !isEmpty(draft)) await finishFromWatch(draft, op.at);
-    store.replaceDraft(fromWatchWorkout(op.workout));
+    const started = fromWatchWorkout(op.workout);
+    // Die Uhr kennt keine Blöcke: Warm-up & Finisher aus der Routine wieder zuordnen (die Schlüssel sind Positionen).
+    const routine = started.routineId ? await getRoutine(started.routineId) : null;
+    store.replaceDraft({
+      ...started,
+      exercises: started.exercises.map((e) => {
+        const from = routine?.exercises[Number(e.key)];
+        return from?.block && from.exerciseId === e.exerciseId ? { ...e, block: from.block } : e;
+      }),
+    });
     return;
   }
   if (draft?.startedAt !== op.wid) return;

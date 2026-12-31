@@ -7,13 +7,30 @@ import type { RoutineExerciseData } from './routine';
  */
 export function estimateMinutes(exercises: RoutineExerciseData[], isCardio: (exerciseId: string) => boolean = () => false): number | null {
   let sec = 0;
+  const blocks = new Set<string>();
   exercises.forEach((e, i) => {
+    // Blöcke mit Uhr haben eine feste Dauer.
+    const timer = e.block?.timer;
+    if (e.block && timer && (timer.mode === 'emom' || timer.mode === 'amrap')) {
+      if (!blocks.has(e.block.id)) sec += timer.minutes * 60;
+      blocks.add(e.block.id);
+      return;
+    }
+    if (timer?.mode === 'interval') {
+      sec += e.sets.length * (timer.work + timer.rest);
+      return;
+    }
     if (e.interval) {
       sec += e.interval.mode === 'tabata' ? e.interval.rounds * (e.interval.workSeconds + e.interval.restSeconds) : e.interval.minutes * 60;
       return;
     }
     const lastOfGroup = e.supersetGroup === null || exercises[i + 1]?.supersetGroup !== e.supersetGroup;
     for (const s of e.sets) {
+      // Cardio nach Strecke: grob 3 m/s (Laufen 5:30 /km, Rudern 2:45 /500 m).
+      if (s.duration === null && (s.distance ?? 0) >= 200) {
+        sec += s.distance! / 3 + (lastOfGroup ? e.restSeconds : 10);
+        continue;
+      }
       if (s.duration === null && (isCardio(e.exerciseId) || (s.reps === null && s.repsRight === null && s.weight === null && exercises.length === 1))) continue;
       sec += (s.duration ?? 40) + (lastOfGroup ? e.restSeconds : 10);
     }

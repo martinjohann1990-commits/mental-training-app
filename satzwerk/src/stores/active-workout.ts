@@ -3,8 +3,8 @@ import { create } from 'zustand';
 import { deleteSetting, readSetting, writeSetting } from '@/db/repo/settings';
 import * as ops from '@/domain/draft-ops';
 import type { LoggingType } from '@/domain/catalog';
-import { type DraftExercise, type DraftSet, type IntervalConfig, restAfterSet, type SetValues, toggleSupersetWithNext, type WorkoutDraft } from '@/domain/workout';
-import { cancelRestEnd, scheduleRestEnd } from '@/lib/rest-alerts';
+import { type DraftExercise, type DraftSet, fieldsFor, type IntervalConfig, restAfterSet, type SetTimer, setTimerSeconds, type SetValues, toggleSupersetWithNext, type WorkoutDraft } from '@/domain/workout';
+import { cancelRestEnd, scheduleRestEnd, scheduleSetEnd } from '@/lib/rest-alerts';
 
 const STORAGE_KEY = 'activeWorkout';
 
@@ -39,6 +39,13 @@ type State = {
     nextExerciseName?: string,
   ) => boolean;
   applyInterval: (exKey: string, config: IntervalConfig, totalReps: number | null) => void;
+  /** Satz-Uhr starten; eine laufende Pause endet damit. */
+  startSetTimer: (init: Pick<SetTimer, 'ex' | 'set' | 'target' | 'autoStop' | 'loggingType' | 'fallback' | 'next'>) => void;
+  /** Anhalten bzw. weiterlaufen lassen. */
+  pauseSetTimer: () => void;
+  cancelSetTimer: () => void;
+  /** Zeit eintragen und den Satz abhaken. */
+  finishSetTimer: () => void;
   startRest: (seconds: number, nextExerciseName?: string) => void;
   adjustRest: (deltaSeconds: number) => void;
   skipRest: () => void;
@@ -62,9 +69,27 @@ export const useActiveWorkout = create<State>((set, get) => {
   const update = (fn: (d: WorkoutDraft) => WorkoutDraft) => {
     const d = get().draft;
     if (!d) return;
-    const next = fn(d);
+    let next = fn(d);
+    // Satz gelöscht oder (z. B. auf der Uhr) abgehakt: Die Satz-Uhr hat nichts mehr zu messen.
+    const { timer } = next;
+    if (timer && next.exercises !== d.exercises && next.exercises.find((e) => e.key === timer.ex)?.sets.find((s) => s.key === timer.set)?.completed !== false) {
+      void cancelRestEnd(timer.notificationId);
+      next = { ...next, timer: null };
+    }
     set({ draft: next });
     persist(next);
+  };
+  /** Meldung für das Ende der Vorgabe, falls das Handy dann gesperrt ist. */
+  const planSetEnd = () => {
+    const t = get().draft?.timer;
+    if (!t?.target || t.pausedAt !== null) return;
+    const left = t.target - setTimerSeconds(t, Date.now());
+    if (left <= 0) return;
+    void scheduleSetEnd(left).then((notificationId) => {
+      const cur = get().draft?.timer;
+      if (cur && cur.set === t.set && cur.startedAt === t.startedAt && cur.pausedAt === null) update((d) => ({ ...d, timer: { ...cur, notificationId } }));
+      else void cancelRestEnd(notificationId);
+    });
   };
   const updateList = (fn: (l: DraftExercise[]) => DraftExercise[]) => update((d) => ({ ...d, exercises: fn(d.exercises) }));
 
@@ -89,6 +114,7 @@ export const useActiveWorkout = create<State>((set, get) => {
     },
     discard: () => {
       void cancelRestEnd(get().draft?.rest?.notificationId);
+      void cancelRestEnd(get().draft?.timer?.notificationId);
       set({ draft: null });
       persist(null);
     },
@@ -106,7 +132,12 @@ export const useActiveWorkout = create<State>((set, get) => {
       const d = get().draft;
       if (!d) return false;
       const wasCompleted = d.exercises.find((e) => e.key === exKey)?.sets.find((s) => s.key === setKey)?.completed;
-      const next = ops.toggleSetComplete(d.exercises, exKey, setKey, loggingType, fallback);
+      // Läuft für diesen Satz die Uhr, zählt ihre Zeit.
+      const timed =
+        d.timer?.set === setKey && !wasCompleted
+          ? ops.patchSet(d.exercises, exKey, setKey, { duration: Math.max(1, Math.round(setTimerSeconds(d.timer, Date.now()))) })
+          : d.exercises;
+      const next = ops.toggleSetComplete(timed, exKey, setKey, loggingType, fallback);
       if (!next) return false;
       update((dd) => ({ ...dd, exercises: next }));
       if (!wasCompleted) {
@@ -123,6 +154,41 @@ export const useActiveWorkout = create<State>((set, get) => {
       return true;
     },
     applyInterval: (k, config, totalReps) => updateList((l) => ops.applyIntervalResult(l, k, config, { totalReps })),
+    startSetTimer: (init) => {
+      const d = get().draft;
+      if (!d) return;
+      if (d.rest) get().skipRest();
+      void cancelRestEnd(d.timer?.notificationId);
+      const startedAt = Date.now();
+      update((dd) => ({ ...dd, timer: { ...init, startedAt, pausedAt: null, notificationId: null } }));
+      planSetEnd();
+    },
+    pauseSetTimer: () => {
+      const t = get().draft?.timer;
+      if (!t) return;
+      const now = Date.now();
+      void cancelRestEnd(t.notificationId);
+      update((d) => ({ ...d, timer: t.pausedAt === null ? { ...t, pausedAt: now, notificationId: null } : { ...t, startedAt: t.startedAt + now - t.pausedAt, pausedAt: null, notificationId: null } }));
+      planSetEnd();
+    },
+    cancelSetTimer: () => {
+      void cancelRestEnd(get().draft?.timer?.notificationId);
+      update((d) => ({ ...d, timer: null }));
+    },
+    finishSetTimer: () => {
+      const d = get().draft;
+      const t = d?.timer;
+      if (!d || !t) return;
+      const elapsed = setTimerSeconds(t, Date.now());
+      const seconds = Math.max(1, Math.round(t.autoStop && t.target ? Math.min(elapsed, t.target) : elapsed));
+      const set_ = d.exercises.find((e) => e.key === t.ex)?.sets.find((s) => s.key === t.set);
+      void cancelRestEnd(t.notificationId);
+      if (!set_) return update((dd) => ({ ...dd, timer: null }));
+      const needsReps = fieldsFor(t.loggingType).includes('reps') && !set_.reps && !set_.repsRight && !t.fallback?.reps && !t.fallback?.repsRight;
+      update((dd) => ({ ...dd, timer: null, exercises: ops.patchSet(dd.exercises, t.ex, t.set, { duration: seconds }) }));
+      if (needsReps) return set({ hint: { id: Date.now(), text: 'Satzzeit gespeichert – trage die Wdh. ein und hake den Satz ab' } });
+      get().toggleSet(t.ex, t.set, t.loggingType, t.fallback, t.next ?? undefined);
+    },
     startRest: (seconds, nextExerciseName) => get().setRest({ endsAt: Date.now() + seconds * 1000, total: seconds }, nextExerciseName),
     setRest: (rest, nextExerciseName) => {
       const d = get().draft;

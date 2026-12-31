@@ -102,6 +102,10 @@ export default function TrainingScreen() {
         <Button title="Freies Workout starten" icon="play" variant={next ? 'secondary' : 'primary'} onPress={() => startWorkoutFrom(greetingName(), [])} />
       )}
 
+      <Card style={{ paddingVertical: spacing.xs }}>
+        <ListRow icon="bookshelf" title="Fertige Workouts" subtitle="Kettlebell, Rudern, Hanteln, ohne Geräte – plus Warm-ups und Finisher" onPress={() => router.push('/library')} />
+      </Card>
+
       {backup.remind && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: c.accent }}>
           <Icon name="cloud-alert-outline" color={c.accent} size={28} />

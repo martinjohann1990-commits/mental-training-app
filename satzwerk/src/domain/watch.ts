@@ -91,7 +91,8 @@ export function toWatchExercises(
       key: e.key,
       exerciseId: e.exerciseId,
       name,
-      logging: loggingType,
+      // Ältere Uhr-Versionen kennen „cardio“ nicht: Distanz und Zeit gibt es auch hier.
+      logging: loggingType === 'cardio' ? 'weight_duration_distance' : loggingType,
       group: e.supersetGroup,
       rest: e.restSeconds,
       note: e.note,

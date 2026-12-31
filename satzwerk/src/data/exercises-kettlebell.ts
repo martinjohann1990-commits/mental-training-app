@@ -25,6 +25,10 @@ export const KETTLEBELL_EXERCISES: ExerciseDefinition[] = [
   ex('kb_dead_swing', 'KB Dead Swing', 'glutes', ['hamstrings'], kb(), W,
     'Jede Wiederholung startet ruhend am Boden – trainiert den explosiven Start.'),
 
+  // ── Mobilisieren ───────────────────────────────────────
+  ex('kb_prying_goblet_squat', 'KB Goblet Squat mit Hüftöffner', 'adductors', ['quads', 'glutes'], kb(), W,
+    'Leichte Glocke. Unten in der Hocke die Knie mit den Ellbogen nach außen drücken und das Gewicht langsam verlagern.'),
+
   // ── Cleans ─────────────────────────────────────────────
   ex('kb_clean', 'KB Clean einarmig', 'full_body', ['glutes', 'forearms', 'shoulders'], kb(), S,
     'Glocke eng am Körper in die Rack-Position führen, Hand „durch die Glocke stecken“ statt sie zu drehen.'),

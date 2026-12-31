@@ -18,6 +18,7 @@ const BW: LoggingType = 'bodyweight_reps';
 const T: LoggingType = 'duration';
 const C: LoggingType = 'weight_duration_distance';
 const S: LoggingType = 'reps_per_side';
+const CARDIO: LoggingType = 'cardio';
 
 export const STANDARD_EXERCISES: ExerciseDefinition[] = [
   // ── Brust ──────────────────────────────────────────────
@@ -340,15 +341,51 @@ export const STANDARD_EXERCISES: ExerciseDefinition[] = [
     'Beidbeinig auf eine Erhöhung springen, sicher landen, heruntersteigen.'),
 
   // ── Ausdauer ───────────────────────────────────────────
-  ex('running', 'Laufen', 'cardio', ['quads', 'calves'], [], C, 'Dauer und Distanz erfassen.'),
-  ex('treadmill', 'Laufband', 'cardio', ['quads', 'calves'], ['machine'], C, 'Dauer und Distanz erfassen.'),
-  ex('cycling', 'Radfahren / Ergometer', 'cardio', ['quads'], ['machine'], C, 'Dauer und Distanz erfassen.'),
-  ex('rowing_machine', 'Rudergerät', 'cardio', ['upper_back', 'quads'], ['machine'], C,
-    'Beine – Rumpf – Arme ziehen, in umgekehrter Reihenfolge zurück.'),
-  ex('elliptical', 'Crosstrainer', 'cardio', [], ['machine'], C, 'Dauer und Distanz erfassen.'),
+  ex('running', 'Laufen', 'cardio', ['quads', 'calves'], [], CARDIO, 'Distanz und Zeit erfassen, das Tempo rechnet die App aus.'),
+  ex('treadmill', 'Laufband', 'cardio', ['quads', 'calves'], ['machine'], CARDIO, 'Distanz und Zeit erfassen. 1 % Steigung kommt dem Laufen im Freien nahe.'),
+  ex('cycling', 'Radfahren / Ergometer', 'cardio', ['quads'], ['machine'], CARDIO, 'Distanz und Zeit erfassen. Sattel so hoch, dass das Knie unten fast gestreckt ist.'),
+  ex('rowing_machine', 'Ruderergometer (Rudergerät)', 'cardio', ['upper_back', 'quads', 'lats', 'hamstrings'], ['rower'], CARDIO,
+    'Erst mit den Beinen drücken, dann Oberkörper leicht zurücklehnen, zuletzt den Griff zum unteren Rippenbogen ziehen. Rückweg umgekehrt: Arme, Rumpf, Beine – doppelt so lange wie der Zug. Rücken lang, Griff auf gerader Linie. Für Intervalle je Intervall einen Satz anlegen; Tempo pro 500 m und Watt rechnet die App aus.'),
+  ex('ski_erg', 'Ski-Ergometer', 'cardio', ['lats', 'abs', 'triceps'], ['machine'], CARDIO,
+    'Hände über Kopf, mit Rumpf und Hüfte nach unten ziehen, Arme nur leicht gebeugt. Mit der Streckung wieder nach oben.'),
+  ex('air_bike', 'Air Bike', 'cardio', ['quads', 'shoulders'], ['machine'], CARDIO, 'Beine und Arme arbeiten gemeinsam. Je schneller, desto größer der Widerstand.'),
+  ex('elliptical', 'Crosstrainer', 'cardio', [], ['machine'], CARDIO, 'Distanz und Zeit erfassen. Aufrecht bleiben, Griffe aktiv mitziehen.'),
   ex('stair_climber', 'Stepper', 'cardio', ['glutes', 'quads'], ['machine'], T, 'Dauer erfassen.'),
   ex('jump_rope', 'Seilspringen', 'cardio', ['calves'], [], T, 'Leicht auf den Fußballen springen, Handgelenke drehen das Seil.'),
   ex('jumping_jacks', 'Hampelmann', 'cardio', [], [], T, 'Arme und Beine gleichzeitig öffnen und schließen.'),
-  ex('walking', 'Gehen', 'cardio', [], [], C, 'Dauer und Distanz erfassen.'),
-  ex('swimming', 'Schwimmen', 'cardio', ['lats', 'shoulders'], [], C, 'Dauer und Distanz erfassen.'),
+  ex('high_knees', 'Kniehebelauf', 'cardio', ['quads', 'calves'], [], T, 'Auf der Stelle laufen, Knie bis Hüfthöhe, Arme aktiv mitnehmen.'),
+  ex('walking', 'Gehen', 'cardio', [], [], CARDIO, 'Distanz und Zeit erfassen.'),
+  ex('swimming', 'Schwimmen', 'cardio', ['lats', 'shoulders'], [], CARDIO, 'Distanz und Zeit erfassen, das Tempo je 100 m rechnet die App aus.'),
+
+  // ── Körpergewicht für Zirkel ───────────────────────────
+  ex('bw_lunge', 'Ausfallschritte (Körpergewicht)', 'quads', ['glutes', 'hamstrings'], [], S, 'Großer Schritt, hinteres Knie kurz über dem Boden, vorderer Fuß bleibt flach.'),
+  ex('lunge_jump', 'Ausfallschritt-Sprünge', 'quads', ['glutes', 'calves'], [], BW, 'Aus dem Ausfallschritt abspringen, Beine in der Luft wechseln, weich landen.'),
+  ex('skater_jump', 'Skater Jumps', 'glutes', ['quads', 'abductors'], [], BW, 'Seitlich von Bein zu Bein springen, Knie über dem Fuß stabil halten.'),
+  ex('bear_crawl', 'Bärengang', 'full_body', ['shoulders', 'abs', 'quads'], [], T, 'Auf Händen und Füßen, Knie knapp über dem Boden, Hand und Gegenfuß gleichzeitig bewegen.'),
+  ex('plank_shoulder_tap', 'Plank mit Schultertippen', 'abs', ['obliques', 'shoulders'], [], BW, 'Im Liegestütz abwechselnd die Gegenschulter antippen, Hüfte bleibt ruhig.'),
+  ex('v_up', 'Klappmesser', 'abs', ['quads'], [], BW, 'Arme und gestreckte Beine gleichzeitig anheben und über der Hüfte zusammenführen.'),
+
+  // ── Mobilisieren & Aufwärmen ───────────────────────────
+  ex('cat_cow', 'Katze-Kuh', 'lower_back', ['abs', 'upper_back'], [], BW, 'Im Vierfüßlerstand den Rücken im Atemrhythmus rund machen und langsam strecken.'),
+  ex('worlds_greatest_stretch', 'Ausfallschritt mit Rotation', 'glutes', ['hamstrings', 'upper_back', 'adductors'], [], S, 'Tiefer Ausfallschritt, Ellbogen Richtung Innenfuß senken, dann denselben Arm zur Decke aufdrehen.'),
+  ex('inchworm', 'Raupengang (Inchworm)', 'full_body', ['hamstrings', 'abs', 'shoulders'], [], BW, 'Mit den Händen in den Liegestütz laufen, dann mit kleinen Schritten die Füße nachholen.'),
+  ex('arm_circles', 'Armkreisen', 'shoulders', ['upper_back'], [], BW, 'Große, langsame Kreise vorwärts und rückwärts, Rippen unten halten.'),
+  ex('leg_swings', 'Beinpendel', 'hamstrings', ['adductors', 'glutes'], [], S, 'Festhalten, gestrecktes Bein locker vor und zurück schwingen, Oberkörper bleibt ruhig.'),
+  ex('hip_circles', 'Hüftkreisen', 'glutes', ['abductors', 'adductors'], [], S, 'Knie anheben und in großen Kreisen nach außen führen.'),
+  ex('thoracic_rotation', 'Brustwirbelsäule aufdrehen', 'upper_back', ['obliques'], [], S, 'Im Vierfüßlerstand eine Hand an den Hinterkopf, Ellbogen zum Boden und dann zur Decke drehen.'),
+  ex('scap_push_up', 'Schulterblatt-Liegestütz', 'upper_back', ['chest', 'shoulders'], [], BW, 'Arme bleiben gestreckt: Schulterblätter zusammenziehen und wieder auseinanderschieben.'),
+  ex('deep_squat_hold', 'Tiefe Hocke halten', 'adductors', ['quads', 'calves'], [], T, 'Fersen am Boden, Ellbogen drücken die Knie sanft nach außen, Brust aufrecht.'),
+  ex('hip_hinge_drill', 'Hüftbeuge ohne Gewicht', 'hamstrings', ['glutes', 'lower_back'], [], BW, 'Hüfte nach hinten schieben, Rücken bleibt lang, Knie nur leicht gebeugt. Vorbereitung für Swings und Kreuzheben.'),
+  ex('ankle_rock', 'Sprunggelenk mobilisieren', 'calves', [], [], S, 'Fuß flach vor einer Wand, Knie über die Zehen Richtung Wand schieben, Ferse bleibt unten.'),
+  ex('band_dislocate', 'Schulterdurchzug mit Band', 'shoulders', ['chest', 'upper_back'], ['band'], BW, 'Band weit greifen und mit gestreckten Armen langsam über den Kopf nach hinten und zurück führen.'),
+
+  // ── Dehnen & Runterkommen ──────────────────────────────
+  ex('hip_flexor_stretch', 'Hüftbeuger dehnen', 'quads', ['glutes'], [], T, 'Halber Kniestand, Gesäß anspannen und Becken nach vorn schieben. Zeit je zur Hälfte auf beide Seiten.'),
+  ex('hamstring_stretch', 'Beinrückseite dehnen', 'hamstrings', ['calves'], [], T, 'Ein Bein gestreckt vorn, mit langem Rücken nach vorn beugen. Zeit je zur Hälfte auf beide Seiten.'),
+  ex('pigeon_stretch', 'Gesäß dehnen (Taube)', 'glutes', ['adductors'], [], T, 'Vorderes Bein angewinkelt ablegen, Oberkörper darüber sinken lassen. Zeit je zur Hälfte auf beide Seiten.'),
+  ex('chest_stretch', 'Brust dehnen', 'chest', ['shoulders'], [], T, 'Unterarm an Wand oder Türrahmen, Oberkörper wegdrehen. Zeit je zur Hälfte auf beide Seiten.'),
+  ex('childs_pose', 'Kindhaltung', 'lats', ['lower_back'], [], T, 'Gesäß auf die Fersen, Arme weit nach vorn, ruhig in den Rücken atmen.'),
+  ex('cobra_stretch', 'Kobra', 'abs', ['lower_back'], [], T, 'Aus der Bauchlage den Oberkörper sanft aufrichten, Schultern weg von den Ohren.'),
+  ex('lying_twist', 'Drehlage', 'lower_back', ['obliques', 'glutes'], [], T, 'In Rückenlage die Knie zu einer Seite ablegen, beide Schultern bleiben am Boden. Zeit je zur Hälfte auf beide Seiten.'),
+  ex('box_breathing', 'Ruhig atmen (4-4-4-4)', 'full_body', [], [], T, '4 Sekunden ein, 4 halten, 4 aus, 4 halten. Hilft, nach dem Training runterzukommen.'),
 ];

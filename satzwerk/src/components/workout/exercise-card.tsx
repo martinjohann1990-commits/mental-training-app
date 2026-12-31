@@ -1,11 +1,12 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ExerciseRow } from '@/db/schema';
+import { cardioStyle, describePace, formatDistance } from '@/domain/cardio';
 import { describeInterval } from '@/domain/interval';
 import { formatDuration, formatWeight, fromDisplayWeight, toDisplayWeight, type Unit } from '@/domain/units';
 import type { LiveRecord } from '@/domain/live-records';
 import type { Suggestion } from '@/domain/strength';
-import { type DraftExercise, type DraftSet, fieldsFor, SET_TYPES, type SetValues } from '@/domain/workout';
+import { type DraftExercise, type DraftSet, fieldsFor, SET_TYPES, type SetValues, withoutSetTime } from '@/domain/workout';
 import { formatDecimal } from '@/lib/number';
 import { radius, spacing } from '@/theme/colors';
 import { useColors } from '@/theme/use-theme';
@@ -44,6 +45,10 @@ type Props = {
   onRemoveSet?: (setKey: string) => void;
   onToggleSet?: (setKey: string) => void;
   onStartInterval?: () => void;
+  /** Stoppuhr für den nächsten offenen Satz. */
+  onStartTimer?: (setKey: string) => void;
+  /** Satz, für den gerade die Uhr läuft. */
+  timedSet?: string | null;
 };
 
 const FIELD_LABEL: Record<keyof SetValues, string> = {
@@ -54,7 +59,7 @@ const FIELD_LABEL: Record<keyof SetValues, string> = {
   distance: 'm',
 };
 
-export function formatSetValues(s: SetValues, fields: (keyof SetValues)[], unit: Unit): string {
+export function formatSetValues(s: SetValues, fields: (keyof SetValues)[], unit: Unit, exerciseId: string): string {
   const parts: string[] = [];
   for (const f of fields) {
     const v = s[f];
@@ -63,8 +68,9 @@ export function formatSetValues(s: SetValues, fields: (keyof SetValues)[], unit:
     else if (f === 'reps') parts.push(fields.includes('repsRight') ? `L${v}` : `× ${v}`);
     else if (f === 'repsRight') parts.push(`R${v}`);
     else if (f === 'duration') parts.push(formatDuration(v));
-    else if (f === 'distance') parts.push(`${formatDecimal(v)} m`);
+    else if (f === 'distance') parts.push(fields.includes('weight') ? `${formatDecimal(v)} m` : formatDistance(v, exerciseId));
   }
+  if (s.duration && !fields.includes('duration')) parts.push(`⏱ ${formatDuration(s.duration)}`);
   return parts.join(' ');
 }
 
@@ -73,7 +79,12 @@ export function ExerciseCard(props: Props) {
   const c = useColors();
   const loggingType = info?.loggingType ?? 'weight_reps';
   const fields = fieldsFor(loggingType);
+  const tight = fields.length > 2;
   const isBodyweight = loggingType === 'bodyweight_reps';
+  const isCardio = loggingType === 'cardio';
+  const inKm = isCardio && cardioStyle(exercise.exerciseId).unit === 'km';
+  const nextOpen = exercise.sets.findIndex((s) => !s.completed);
+  const timing = exercise.sets.some((s) => s.key === props.timedSet);
   let workingIndex = 0;
 
   const allDone = mode === 'workout' && exercise.sets.length > 0 && exercise.sets.every((s) => s.completed);
@@ -106,6 +117,15 @@ export function ExerciseCard(props: Props) {
 
       <View style={styles.pills}>
         <Pill icon="timer-sand" text={exercise.restSeconds > 0 ? formatDuration(exercise.restSeconds) : 'Keine Pause'} label={`Pausenzeit für ${name} ändern`} onPress={props.onEditRest} />
+        {props.onStartTimer && nextOpen >= 0 && !exercise.interval && (
+          <Pill
+            icon={timing ? 'timer-outline' : 'timer-play-outline'}
+            text={timing ? 'Uhr läuft' : 'Stoppuhr'}
+            label={`Stoppuhr für ${name}, Satz ${nextOpen + 1} starten`}
+            onPress={() => !timing && props.onStartTimer?.(exercise.sets[nextOpen].key)}
+            accent={timing || !fields.includes('reps')}
+          />
+        )}
         {exercise.interval && <Pill icon="timer-outline" text={describeInterval(exercise.interval)} label="Intervall-Modus ändern" onPress={props.onOpenMenu} />}
         {suggestion && (
           <Pill
@@ -133,13 +153,13 @@ export function ExerciseCard(props: Props) {
           Satz
         </AppText>
         {mode === 'workout' && (
-          <AppText variant="caption" muted style={styles.colPrev}>
+          <AppText variant="caption" muted style={[styles.colPrev, tight && { flex: 1 }]}>
             Vorher
           </AppText>
         )}
         {fields.map((f) => (
-          <AppText key={f} variant="caption" muted style={styles.colField}>
-            {f === 'weight' ? (isBodyweight ? `+${unit}` : unit) : f === 'reps' && fields.includes('repsRight') ? 'L' : FIELD_LABEL[f]}
+          <AppText key={f} variant="caption" muted style={[styles.colField, f === 'duration' && tight && styles.colTime]}>
+            {f === 'weight' ? (isBodyweight ? `+${unit}` : unit) : f === 'reps' && fields.includes('repsRight') ? 'L' : f === 'distance' && inKm ? 'km' : FIELD_LABEL[f]}
           </AppText>
         ))}
         {props.onRemoveSet && <View style={mode === 'workout' ? styles.colX : styles.colCheck} />}
@@ -150,9 +170,12 @@ export function ExerciseCard(props: Props) {
         const prev = previous?.[i];
         const record = props.records?.has(s.key);
         const label = s.type === 'normal' ? String(++workingIndex) : SET_TYPES[s.type].short;
-        const rowBg = s.completed ? c.successMuted : 'transparent';
+        const rowBg = s.completed ? c.successMuted : s.key === props.timedSet ? c.accentMuted : 'transparent';
+        const pace = isCardio ? describePace(exercise.exerciseId, s.distance, s.duration) : null;
+        const setTime = !fields.includes('duration') && s.duration ? `⏱ Satzzeit ${formatDuration(s.duration)}` : null;
         return (
-          <View key={s.key} style={[styles.row, { backgroundColor: rowBg, borderRadius: radius.sm }]}>
+          <View key={s.key} style={{ backgroundColor: rowBg, borderRadius: radius.sm }}>
+          <View style={styles.row}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Satz ${i + 1}, ${SET_TYPES[s.type].label}${s.rpe !== null ? `, RPE ${formatDecimal(s.rpe)}` : ''} – Typ, RPE und Notiz`}
@@ -178,10 +201,10 @@ export function ExerciseCard(props: Props) {
               <Pressable
                 accessibilityLabel="Werte vom letzten Mal übernehmen"
                 disabled={!prev}
-                onPress={() => prev && props.onPatchSet(s.key, { weight: prev.weight, reps: prev.reps, repsRight: prev.repsRight, duration: prev.duration, distance: prev.distance })}
-                style={styles.colPrev}>
+                onPress={() => prev && props.onPatchSet(s.key, { weight: prev.weight, reps: prev.reps, repsRight: prev.repsRight, duration: withoutSetTime(prev).duration, distance: prev.distance })}
+                style={[styles.colPrev, tight && { flex: 1 }]}>
                 <AppText variant="caption" muted numberOfLines={2} style={{ textAlign: 'center' }}>
-                  {prev ? formatSetValues(prev, fields, unit) : '–'}
+                  {prev ? formatSetValues(withoutSetTime(prev), fields, unit, exercise.exerciseId) : '–'}
                 </AppText>
               </Pressable>
             )}
@@ -217,13 +240,26 @@ export function ExerciseCard(props: Props) {
               }
               if (f === 'duration') {
                 return (
-                  <View key={f} style={styles.colField}>
+                  <View key={f} style={[styles.colField, tight && styles.colTime]}>
                     <DurationCell
                       accessibilityLabel={a11y}
                       value={s.duration}
                       placeholder={prevV !== null ? formatDuration(prevV) : undefined}
                       completed={s.completed}
                       onChange={(v) => props.onPatchSet(s.key, { duration: v })}
+                    />
+                  </View>
+                );
+              }
+              if (f === 'distance' && inKm) {
+                return (
+                  <View key={f} style={styles.colField}>
+                    <NumberCell
+                      accessibilityLabel={`km Satz ${i + 1}`}
+                      value={s.distance === null ? null : s.distance / 1000}
+                      placeholder={prevV !== null ? formatDecimal(prevV / 1000) : '0'}
+                      completed={s.completed}
+                      onChange={(v) => props.onPatchSet(s.key, { distance: v === null ? null : Math.round(v * 1000) })}
                     />
                   </View>
                 );
@@ -259,6 +295,14 @@ export function ExerciseCard(props: Props) {
                 onPress={() => props.onToggleSet?.(s.key)}
                 style={[styles.colCheck, styles.check, { backgroundColor: record ? c.warning : s.completed ? c.success : c.surfaceAlt }]}>
                 <Icon name={record ? 'trophy' : 'check-bold'} size={18} color={s.completed ? c.background : c.textMuted} />
+              </Pressable>
+            )}
+          </View>
+            {(pace ?? setTime) !== null && (
+              <Pressable accessibilityRole="button" accessibilityLabel={`${pace ?? setTime}, Satz ${i + 1}`} onPress={() => props.onOpenSet(s.key)} style={{ paddingBottom: 5, paddingHorizontal: spacing.sm }}>
+                <AppText variant="caption" muted style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+                  {pace ?? setTime}
+                </AppText>
               </Pressable>
             )}
           </View>
@@ -311,6 +355,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3, paddingHorizontal: 2 },
   colSet: { width: 34, alignItems: 'center', textAlign: 'center' },
   colPrev: { flex: 1.3, minWidth: 0, alignItems: 'center', textAlign: 'center' },
+  /** „12:30“ braucht neben zwei weiteren Feldern mehr Platz. */
+  colTime: { flex: 1.5 },
   colField: { flex: 1, minWidth: 0, alignItems: 'stretch', textAlign: 'center' },
   colCheck: { width: 40 },
   colX: { width: 26 },

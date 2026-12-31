@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import type { HistoryData } from '@/db/repo/history';
 import type { EquipmentRef, LoggingType } from '@/domain/catalog';
+import { bestTimes, describePace, formatDistance, formatSpeed } from '@/domain/cardio';
 import { exerciseSessions, type ExerciseSession, personalRecords, PR_LABELS, type PRKind } from '@/domain/stats';
 import { currentOneRepMax } from '@/domain/strength';
 import { formatDuration, formatNumber, formatSets, formatVolume, formatWeight } from '@/domain/units';
@@ -27,6 +28,7 @@ function metricsFor(t: LoggingType): Metric[] {
   const reps: Metric = { key: 'reps', label: 'Max. Wdh.', pick: (s) => s.maxReps };
   const duration: Metric = { key: 'duration', label: 'Max. Dauer', pick: (s) => s.maxDuration };
   const distance: Metric = { key: 'distance', label: 'Max. Distanz', pick: (s) => s.maxDistance };
+  const speed: Metric = { key: 'speed', label: 'Tempo', pick: (s) => s.maxSpeed };
   switch (t) {
     case 'weight_reps':
     case 'reps_per_side':
@@ -35,6 +37,8 @@ function metricsFor(t: LoggingType): Metric[] {
       return [reps, weight, volume];
     case 'duration':
       return [duration];
+    case 'cardio':
+      return [distance, duration, speed];
     case 'weight_duration_distance':
       return [distance, duration, weight];
   }
@@ -54,6 +58,7 @@ export function ExerciseProgress({ history, exerciseId, loggingType, equipment }
 
   const sessions = useMemo(() => exerciseSessions(history.sets, exerciseId), [history, exerciseId]);
   const prs = useMemo(() => personalRecords(sessions), [sessions]);
+  const times = useMemo(() => (loggingType === 'cardio' ? bestTimes(history.sets, exerciseId) : []), [history, exerciseId, loggingType]);
 
   const best = loadable ? currentOneRepMax(history.sets, exerciseId, now) : null;
   const oneRm = loadable && (
@@ -86,7 +91,7 @@ export function ExerciseProgress({ history, exerciseId, loggingType, equipment }
   const points = sessions
     .map((s) => ({ x: s.date, y: metric.pick(s) }))
     .filter((p): p is { x: number; y: number } => p.y !== null && p.y > 0);
-  const fmt = (v: number) => formatPRValue(metric.key, v, unit);
+  const fmt = (v: number) => formatPRValue(metric.key, v, unit, exerciseId);
   const fields = fieldsFor(loggingType);
   const shown = showAll ? [...sessions].reverse() : [...sessions].reverse().slice(0, 5);
   const relevantPRs = prs.filter((p) => metrics.some((m) => m.key === p.kind));
@@ -122,11 +127,29 @@ export function ExerciseProgress({ history, exerciseId, loggingType, equipment }
               <StatTile
                 key={p.kind}
                 label={PR_LABELS[p.kind]}
-                value={formatPRValue(p.kind, p.value, unit)}
+                value={formatPRValue(p.kind, p.value, unit, exerciseId)}
                 sub={new Date(p.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: '2-digit' })}
               />
             ))}
           </View>
+        </>
+      )}
+
+      {times.length > 0 && (
+        <>
+          <SectionHeader>Bestzeiten</SectionHeader>
+          <Card style={{ paddingVertical: spacing.xs }}>
+            {times.map((t, i) => (
+              <View key={t.distance}>
+                {i > 0 && <Divider />}
+                <ListRow
+                  title={`${formatDistance(t.distance, exerciseId)} in ${formatDuration(t.seconds)}`}
+                  subtitle={`${describePace(exerciseId, t.distance, t.seconds)} · ${new Date(t.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: '2-digit' })}`}
+                  onPress={() => router.push({ pathname: '/workout/[id]', params: { id: t.workoutId } })}
+                />
+              </View>
+            ))}
+          </Card>
         </>
       )}
 
@@ -146,10 +169,11 @@ export function ExerciseProgress({ history, exerciseId, loggingType, equipment }
                 <AppText muted>{formatSets(s.sets)}</AppText>
               </View>
               <AppText variant="caption" muted>
-                Bester Satz: {s.bestSet ? formatSetValues(s.bestSet, fields, unit) : '–'}
+                Bester Satz: {s.bestSet ? formatSetValues(s.bestSet, fields, unit, exerciseId) : '–'}
                 {s.best1RM ? ` · 1RM ≈ ${formatWeight(s.best1RM, unit)}` : ''}
                 {s.volume ? ` · ${formatVolume(s.volume, unit)}` : ''}
-                {!s.volume && s.maxDuration ? ` · ${formatDuration(s.maxDuration)}` : ''}
+                {s.maxSpeed && loggingType === 'cardio' ? ` · ${formatSpeed(s.maxSpeed, exerciseId)}` : ''}
+                {!s.volume && s.maxDuration && loggingType !== 'cardio' ? ` · ${formatDuration(s.maxDuration)}` : ''}
                 {!s.volume && !s.maxDuration && s.totalReps ? ` · ${formatNumber(s.totalReps)} Wdh. gesamt` : ''}
               </AppText>
             </Pressable>

@@ -37,6 +37,7 @@ export const EQUIPMENT = {
   rack: 'Rack',
   cable: 'Kabelzug',
   machine: 'Maschinen',
+  rower: 'Ruderergometer',
   pullup_bar: 'Klimmzugstange',
   band: 'Widerstandsbänder',
   bodyweight: 'Körpergewicht',
@@ -66,6 +67,7 @@ export const LOGGING_TYPES = {
     label: 'Gewicht × Dauer/Distanz',
     hint: 'z. B. Farmer’s Carry 2 × 24 kg, 40 m',
   },
+  cardio: { label: 'Distanz & Zeit', hint: 'z. B. Rudern 2.000 m in 8:20 – Tempo wird berechnet' },
   reps_per_side: { label: 'Wdh. pro Seite', hint: 'Einarmig/-beinig, links und rechts getrennt' },
 } as const;
 export type LoggingType = keyof typeof LOGGING_TYPES;

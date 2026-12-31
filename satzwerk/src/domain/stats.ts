@@ -41,6 +41,15 @@ export function setVolumeOf(s: HistorySet): number {
   return isWork(s) ? Math.max(0, s.weight ?? 0) * totalReps(s) : 0;
 }
 
+/** Dauer als Leistung (Halten, Ausdauer). Bei Wiederholungen ist sie nur die gemessene Satzzeit. */
+export const holdTime = (s: Pick<HistorySet, 'reps' | 'repsRight' | 'duration'>) => (totalReps(s) > 0 ? null : s.duration);
+
+/** Tempo in m/s; nur ohne Gewicht und ab 100 m, sonst wären Carries und Kurzsprints „Rekorde“. */
+export function cardioSpeed(s: Pick<HistorySet, 'weight' | 'distance' | 'duration'>): number | null {
+  if ((s.weight ?? 0) > 0 || !s.distance || s.distance < 100 || !s.duration) return null;
+  return s.distance / s.duration;
+}
+
 export type ExerciseSession = {
   workoutId: string;
   date: number;
@@ -52,6 +61,8 @@ export type ExerciseSession = {
   totalReps: number;
   maxDuration: number | null;
   maxDistance: number | null;
+  /** Schnellstes Tempo in m/s (Cardio, ab 100 m). */
+  maxSpeed: number | null;
   /** Bester Satz (nach 1RM, sonst Gewicht, sonst Wdh./Dauer). */
   bestSet: { weight: number | null; reps: number | null; repsRight: number | null; duration: number | null; distance: number | null } | null;
 };
@@ -87,8 +98,9 @@ export function exerciseSessions(history: HistorySet[], exerciseId: string): Exe
       volume: pool.reduce((a, s) => a + setVolumeOf(s), 0),
       maxReps: maxOf(pool.map((s) => totalReps(s) || null)),
       totalReps: pool.reduce((a, s) => a + totalReps(s), 0),
-      maxDuration: maxOf(pool.map((s) => s.duration)),
+      maxDuration: maxOf(pool.map(holdTime)),
       maxDistance: maxOf(pool.map((s) => s.distance)),
+      maxSpeed: maxOf(pool.map(cardioSpeed)),
       bestSet: best && {
         weight: best.weight,
         reps: best.reps,
@@ -101,7 +113,7 @@ export function exerciseSessions(history: HistorySet[], exerciseId: string): Exe
   return sessions.sort((a, b) => a.date - b.date);
 }
 
-export type PRKind = 'weight' | 'e1rm' | 'volume' | 'reps' | 'duration' | 'distance';
+export type PRKind = 'weight' | 'e1rm' | 'volume' | 'reps' | 'duration' | 'distance' | 'speed';
 export const PR_LABELS: Record<PRKind, string> = {
   weight: 'Höchstes Gewicht',
   e1rm: 'Bestes 1RM (geschätzt)',
@@ -109,6 +121,7 @@ export const PR_LABELS: Record<PRKind, string> = {
   reps: 'Meiste Wdh. (Satz)',
   duration: 'Längste Dauer',
   distance: 'Längste Distanz',
+  speed: 'Schnellstes Tempo',
 };
 
 export type PersonalRecord = { kind: PRKind; value: number; date: number; workoutId: string };
@@ -120,6 +133,7 @@ const SESSION_KEY: Record<PRKind, keyof ExerciseSession> = {
   reps: 'maxReps',
   duration: 'maxDuration',
   distance: 'maxDistance',
+  speed: 'maxSpeed',
 };
 
 /** Aktuelle Bestwerte einer Übung (jeweils erste Erreichung). */
